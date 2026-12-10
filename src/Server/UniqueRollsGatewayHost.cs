@@ -63,8 +63,9 @@ public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Actio
         if (RadiusJewelCatalogue.All.FirstOrDefault(e => e.Name.Equals(definition.Name, StringComparison.OrdinalIgnoreCase))
             is { Variants: { Length: > 0 } variants })
         {
-            pools.Add([.. variants.Select(v => v.ModId).Distinct(StringComparer.Ordinal)]);
-            fixedValues = RollChoices.FixedValues(variants.Select(v => (v.ModId, v.Value)));
+            List<(string ModId, int? Value)> listed = [.. variants.Select(v => (v.ModId, v.Value))];
+            pools.Add(RollChoices.VariantIds(listed));
+            fixedValues = RollChoices.FixedValues(listed);
         }
         return pools.Count > 0 ? new AffixChoices(pools, fixedValues) : null;
     }
@@ -101,14 +102,18 @@ public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Actio
         if (choices is null || RollChoices.PoolOf(modId, choices.Pools) is not { } pool) return null;
         var options = new List<RollChoice>();
         foreach (string id in pool)
-            if (catalog.Word(id, "option") is { Lines.Count: > 0 } info)
-                options.Add(new RollChoice(id, info.Lines, Values(info, FixedRing(id, choices, mods))));
+        {
+            int?[]? fixedValues = FixedRing(id, choices, mods);
+            if (catalog.Word(RollChoices.ModOf(id), "option", fixedValues) is { Lines.Count: > 0 } info)
+                options.Add(new RollChoice(id, info.Lines, Values(info, fixedValues)));
+        }
         return options.Count > 1 ? options : null;
     }
 
     /// <summary>A variant's fixed value goes on its variable ring stat, as RadiusJewelCatalogue.CreateMod puts it.</summary>
-    static int?[]? FixedRing(string modId, AffixChoices choices, ModCatalog mods) =>
-        choices.FixedValues.TryGetValue(modId, out int value) && mods.ById(modId) is { } mod
+    static int?[]? FixedRing(string id, AffixChoices choices, ModCatalog mods) =>
+        (RollChoices.ValueOf(id) ?? (choices.FixedValues.TryGetValue(id, out int pinned) ? pinned : null)) is int value
+            && mods.ById(RollChoices.ModOf(id)) is { } mod
             ? [.. mod.Stats.Select(s => s.Id == Stat.LocalJewelVariableRingRadiusValue ? value : (int?)null)]
             : null;
 
@@ -155,11 +160,11 @@ public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Actio
                 continue;
             }
             bool swapped = effective[k] != rolledIds[k];
-            if (items.Mods.ById(effective[k]) is not { } mod)
+            if (items.Mods.ById(RollChoices.ModOf(effective[k])) is not { } mod)
                 return Fail($"The server has no affix {effective[k]}.");
             IReadOnlyList<int> wanted = request.Values[k];
             int[] values = swapped ? mod.MaxValues().ToArray() : original.Values.ToArray();
-            int?[]? fixedValues = swapped && choices is not null ? FixedRing(mod.Id, choices, items.Mods) : null;
+            int?[]? fixedValues = swapped && choices is not null ? FixedRing(effective[k], choices, items.Mods) : null;
             for (int i = 0; i < values.Length; i++)
             {
                 if (fixedValues is not null && i < fixedValues.Length && fixedValues[i] is int fixedValue)

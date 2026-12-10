@@ -592,9 +592,12 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
         })];
     }
 
-    /// <summary>A modifier by Mods Id, worded with its own ranges (the roll editor's affix options); null when unknown.</summary>
-    public FbModInfo? Word(string modId, string source) =>
-        _items.Mods.ById(modId) is { } mod ? Info(mod, mod.RangeAt, source) : null;
+    /// <summary>A modifier by Mods Id, worded with its own ranges (the roll editor's affix options), a value given in
+    /// <paramref name="fixedValues"/> in place of its range; null when unknown.</summary>
+    public FbModInfo? Word(string modId, string source, int?[]? fixedValues = null) =>
+        _items.Mods.ById(modId) is { } mod
+            ? Info(mod, i => fixedValues is not null && i < fixedValues.Length && fixedValues[i] is int v ? (v, v) : mod.RangeAt(i), source)
+            : null;
 
     public FbUniqueDetailResponse? UniqueDetail(string name)
     {
