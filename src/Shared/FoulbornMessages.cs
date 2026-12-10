@@ -42,6 +42,9 @@ public static class FoulbornProtocol
     /// <summary>Most item codes one Import makes; the rest come back to wait for the next one.</summary>
     public const int MaxImportCodes = 64;
 
+    /// <summary>Most typed or pasted modifier lines read at once (their answer must fit one bridge message).</summary>
+    public const int MaxTextLines = 24;
+
     /// <summary>Longest item code the server parses.</summary>
     public const int MaxCodeLength = 16 * 1024;
 
@@ -166,6 +169,9 @@ public static class FoulbornPool
 
     /// <summary>Free mode: the scourge modifiers of the game data (Hellscape*: upsides, downsides), added as scourge.</summary>
     public const string AnyScourge = "any_scourge";
+
+    /// <summary>Not a pool: the modifier being edited, at other values (<see cref="FbModTextRequest.Edit"/>).</summary>
+    public const string Edit = "edit";
 
     public static bool IsAny(string pool) => pool is AnyImplicit or AnyExplicit or AnyEnchant or AnyScourge;
 }
@@ -310,6 +316,26 @@ public sealed record FbModLookupRequest(int RequestId, IReadOnlyList<string> Ids
 /// <summary>S→C: the modifiers found, in the order asked, and the ids that are not modifiers of the game data.</summary>
 public sealed record FbModLookupResponse(int RequestId, IReadOnlyList<FbModInfo> Mods, IReadOnlyList<string> Missing, string? Error);
 
+/// <summary>C→S: modifiers as the item words them ("+90 to maximum Life"), typed or pasted, for this item.</summary>
+/// <param name="Lines">As <see cref="ModTextLines"/> gives them.</param>
+/// <param name="Free">Free mode: any modifier at any value.</param>
+/// <param name="Edit">The item's modifier the one line is a new text of: when it can read so at other values, that is the
+/// first candidate (pool <see cref="FoulbornPool.Edit"/>; its values are not checked).</param>
+public sealed record FbModTextRequest(int RequestId, IReadOnlyList<string> Lines, string BaseId, string Unique, int ItemLevel, bool Free,
+    FbModChoice? Edit = null);
+
+/// <summary>S→C: what the lines are, in order.</summary>
+public sealed record FbModTextResponse(int RequestId, IReadOnlyList<FbTextMod> Mods, string? Error);
+
+/// <summary>One typed modifier (several lines, when they are one modifier).</summary>
+/// <param name="Candidates">The modifiers it can be, best first; empty when it cannot be added.</param>
+/// <param name="Problem">Why it cannot be added.</param>
+/// <param name="Suggestions">Wordings that may have been meant.</param>
+public sealed record FbTextMod(string Line, IReadOnlyList<FbTextCandidate> Candidates, string? Problem, IReadOnlyList<string> Suggestions);
+
+/// <summary>A modifier a typed line can be: the pool it is added from and its values.</summary>
+public sealed record FbTextCandidate(string Pool, FbModInfo Mod, IReadOnlyList<int> Values);
+
 /// <summary>C→S: builds the item: <paramref name="Deliver"/> false only words it (the preview), true also puts it in the
 /// main inventory.</summary>
 public sealed record FbBuildRequest(int RequestId, FbSpec Spec, bool Deliver);
@@ -317,7 +343,8 @@ public sealed record FbBuildRequest(int RequestId, FbSpec Spec, bool Deliver);
 /// <summary>One tooltip line of a built item.</summary>
 /// <param name="Kind">implicit, unique_implicit, corrupted_implicit, eldritch_implicit, explicit, mutated, fractured,
 /// empowered, enchant, crafted.</param>
-public sealed record FbPreviewLine(string Text, string Kind);
+/// <param name="Mod">The modifier of the spec (index in <see cref="FbSpec.Mods"/>) the line is of, or -1 for none.</param>
+public sealed record FbPreviewLine(string Text, string Kind, int Mod = -1);
 
 /// <summary>The item exactly as the server built it. <paramref name="Kept"/>: editing the held item, what it keeps that an
 /// item code does not carry (its rare name, scourge and hidden modifiers, catalyst quality, socketed gems...).</summary>

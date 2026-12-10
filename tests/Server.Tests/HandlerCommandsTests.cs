@@ -170,6 +170,7 @@ public sealed class HandlerCommandsTests
             [Handler.FbUniqueDetail] = (f, _, _) => Task.FromResult(f.UniqueDetail("c1", new FbUniqueDetailRequest(1, "Mageblood"))),
             [Handler.FbMods] = (f, _, _) => Task.FromResult(f.Mods("c1", new FbModsRequest(1, "prefix", "base", "", 86, "", "", "", 0, 10, [], []))),
             [Handler.FbModLookup] = (f, _, _) => Task.FromResult(f.ModLookup("c1", new FbModLookupRequest(1, ["x"]))),
+            [Handler.FbModText] = (f, _, _) => Task.FromResult(f.ModText("c1", new FbModTextRequest(1, ["x"], "base", "", 86, false))),
             [Handler.FbHeldItem] = (f, _, _) => Task.FromResult(f.HeldItem("c1", new FbHeldItemRequest(1))),
             [Handler.FbImport] = (f, _, _) => f.ImportAsync("c1", new FbImportRequest(1, ["ATC:{}"]), default),
             [Handler.FbBuild] = (f, _, _) => f.BuildAsync("c1", Build(free: false), default),

@@ -93,6 +93,10 @@ public sealed class FoulbornCreatorTab : ITabPage
         _preview.ExportClicked += ExportCode;
         _preview.HeldClicked += () => { _client.RequestHeld(); Say("Reading the item on your cursor...", Theme.TextMuted); };
         _preview.FoulbornToggled += CycleFoulborn;
+        _preview.CustomTyped += text => AddCustom(text, pasted: false);
+        _preview.CustomPasteClicked += PasteCustom;
+        _preview.ModClicked += EditMod;
+        _preview.EditEmptied += StopEdit;
         _preview.PropertiesApplied += ApplyProperties;
         _preview.RarityChanged += ChangeRarity;
 
@@ -107,6 +111,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _client.UniqueDetailReceived += OnUniqueDetail;
         _client.BaseDetailReceived += OnBaseDetail;
         _client.ModLookupReceived += OnModLookup;
+        _client.ModTextReceived += OnModText;
         _client.ImportCompleted += OnImportCompleted;
         _client.HeldReceived += OnHeld;
         _client.PreviewReceived += OnPreview;
@@ -118,14 +123,14 @@ public sealed class FoulbornCreatorTab : ITabPage
     private IUiWindow? LoadLayout(IUiControl page)
     {
         IUiService ui = _context.Game.Ui;
-        string path = AllTheCommandsProtocol.FoulbornTabUiPath;
+        string path = WindowLayout.Current.Ui(AllTheCommandsProtocol.FoulbornTabUiPath);
         // No window ids: a registered id outlives a window the game freed, and the next open would "replace" it.
         IUiWindow direct = ui.CreateWindowInto(page, path, null);
         if (direct.NativeHandle != nint.Zero) return direct;
         _context.Logger.Warn($"Loading {path} into the tab page failed; retrying inside a plain frame.");
         IUiControl host = ui.CreateFrame(page, "atc_fb_tab_host");
         host.SetPosition(0f, 0f);
-        host.SetSize(1424f, 820f);
+        host.SetSize(WindowLayout.Current.Inner, WindowLayout.TabsHeight);
         IUiWindow hosted = ui.CreateWindowInto(host, path, null);
         if (hosted.NativeHandle != nint.Zero) return hosted;
         host.Visible = false;
@@ -242,6 +247,135 @@ public sealed class FoulbornCreatorTab : ITabPage
         DraftChanged();
     }
 
+    // ---- modifiers as text ----
+
+    private bool _customPending, _customPasted, _customFree;
+    private int _customLeftOut;
+
+    // The modifiers the shown preview's lines are of; those of the specs still with the server, until it answers.
+    private List<DraftMod> _previewMods = [], _askedMods = [], _madeMods = [];
+    // The modifier in the box, if any; the one the server is reading a new text of.
+    private DraftMod? _editing, _customEdit;
+
+    /// <summary>A modifier clicked in the preview goes in the box, to change it; clicked again, it is let go.</summary>
+    private void EditMod(int index, string text)
+    {
+        if (!_draft.Free) return;
+        if (_previewMods.ElementAtOrDefault(index) is not { } mod || !_draft.Mods.Contains(mod)) return;
+        if (ReferenceEquals(mod, _editing))
+        {
+            StopEdit();
+            return;
+        }
+        if (text.Length > ModTextLines.MaxLength)
+        {
+            _preview?.CustomResult("Too long to change here: use the values in 3.", Theme.Warning, []);
+            return;
+        }
+        _editing = mod;
+        _preview?.StartEdit(text);
+        _editor?.ShowRows(mod);
+    }
+
+    private void StopEdit()
+    {
+        _editing = null;
+        _preview?.StopEdit();
+    }
+
+    private void PasteCustom()
+    {
+        if (!_draft.Free) return;
+        string text;
+        try { text = _context.Game.Clipboard.GetText() ?? string.Empty; }
+        catch (Exception ex)
+        {
+            _preview?.CustomResult("The clipboard could not be read: " + ex.Message, Theme.Error, []);
+            return;
+        }
+        if (FoulbornItemCode.Lines(text).Count > 0)
+        {
+            _preview?.CustomResult("That is an item code: use Import.", Theme.Warning, []);
+            return;
+        }
+        AddCustom(text, pasted: true);
+    }
+
+    /// <summary>Asks the server what the typed or pasted modifiers are.</summary>
+    private void AddCustom(string text, bool pasted)
+    {
+        if (!_draft.Free) return;
+        if (!_draft.HasItem)
+        {
+            _preview?.CustomResult("Choose an item first.", Theme.Warning, []);
+            return;
+        }
+        // One at a time: an answer that a second request overtook would be dropped, and its modifiers with it.
+        if (_customPending && Environment.TickCount64 - _customSentAt < CustomAnswerMs) return;
+        var lines = ModTextLines.Of(text);
+        DraftMod? edit = pasted ? null : _editing;
+        if (edit is not null && lines.Count > 0)
+            // It stays where it is: an implicit's new text is an implicit's.
+            lines = [(edit.IsEnchant ? $"{{{ModTextLines.Enchant}}}" : edit.IsScourge ? $"{{{ModTextLines.Scourge}}}"
+                : edit.IsImplicit ? $"{{{ModTextLines.Implicit}}}" : "") + lines[0]];
+        if (lines.Count == 0)
+        {
+            _preview?.CustomResult(pasted ? "The clipboard has no modifier lines." : "Type a modifier first.", Theme.Warning, []);
+            return;
+        }
+        _customPending = true;
+        _customSentAt = Environment.TickCount64;
+        _customPasted = pasted;
+        _customEdit = edit;
+        _customFree = _draft.Free;
+        _customLeftOut = Math.Max(0, lines.Count - FoulbornProtocol.MaxTextLines);
+        _client.RequestModText(new FbModTextRequest(0, [.. lines.Take(FoulbornProtocol.MaxTextLines)], _draft.Base?.Id ?? "",
+            _draft.Mode == FoulbornMode.Unique ? _draft.Unique?.Name ?? "" : "", _draft.ItemLevel, _draft.Free, edit?.ToChoice()));
+    }
+
+    private const long CustomAnswerMs = 5_000;
+    private long _customSentAt;
+
+    private void OnModText(FbModTextResponse response)
+    {
+        // Another item, or free mode switched, since: the answer is about what was before.
+        if (!_customPending) return;
+        _customPending = false;
+        if (_customFree != _draft.Free) return;
+        if (response.Error is { } error)
+        {
+            _preview?.CustomResult(error, Theme.Error, []);
+            return;
+        }
+        if (_customEdit is { } edit)
+        {
+            _customEdit = null;
+            if (response.Mods.Count == 0) return;
+            var (now, problem) = _draft.EditText(edit, response.Mods[0], _random);
+            if (now is null)
+            {
+                _preview?.CustomResult("Not changed: see above.", Theme.Warning, problem is null ? [] : [problem]);
+                return;
+            }
+            if (ReferenceEquals(edit, _editing)) StopEdit();
+            _editor?.ShowRows(now);
+            DraftChanged();
+            _preview?.CustomResult($"Changed: {response.Mods[0].Line}", Theme.Success, []);
+            return;
+        }
+        var (added, problems) = _draft.AddText(response.Mods, _editor?.Selected, _random);
+        if (added.Count > 0)
+        {
+            if (!_customPasted) _preview?.ClearCustom();
+            _editor?.ShowRows(added[^1]);
+            DraftChanged();
+        }
+        string left = _customLeftOut > 0 ? $" {_customLeftOut} line(s) over {FoulbornProtocol.MaxTextLines} left out." : "";
+        string done = response.Mods.Count != 1 ? $"Added {added.Count}" + (problems.Count > 0 ? $", not added {problems.Count} (listed above)." : ".")
+            : added.Count == 1 ? $"Added: {response.Mods[0].Line}" : "Not added: see above.";
+        _preview?.CustomResult(done + left, problems.Count == 0 && left.Length == 0 ? Theme.Success : Theme.Warning, problems);
+    }
+
     private void ApplyProperties(int itemLevel, int quality)
     {
         if (itemLevel == _draft.ItemLevel && quality == _draft.Quality) return;
@@ -287,6 +421,10 @@ public sealed class FoulbornCreatorTab : ITabPage
             // The rules make a base normal, magic or rare only.
             if (string.Equals(_draft.Rarity, "unique", StringComparison.OrdinalIgnoreCase)) _draft.Rarity = "rare";
         }
+        // Typing and changing modifiers as text is free mode's.
+        _customPending = false;
+        StopEdit();
+        _preview?.CustomResult("", Theme.TextMuted, []);
         ShowFree();
         _browser?.SetDraft(_draft, newItem: true);
         Say(_draft.Free
@@ -582,7 +720,12 @@ public sealed class FoulbornCreatorTab : ITabPage
     /// <summary>A new item (or mode): every part starts over from the draft.</summary>
     private void ItemChanged(bool newItem)
     {
-        _source?.ShowSelection(_draft);
+        if (newItem)
+        {
+            _customPending = false;
+            StopEdit();
+            _preview?.CustomResult("", Theme.TextMuted, []);
+        }
         _browser?.SetDraft(_draft, newItem);
         _editor?.SetDraft(_draft);
         _preview?.ShowDraft(_draft);
@@ -592,6 +735,7 @@ public sealed class FoulbornCreatorTab : ITabPage
     /// <summary>The draft changed: the lists follow and a preview is asked for once the edits settle.</summary>
     private void DraftChanged()
     {
+        if (_editing is { } editing && !_draft.Mods.Contains(editing)) StopEdit();
         _editor?.ShowRows(_editor.Selected);
         _browser?.Refresh();
         _preview?.ShowDraft(_draft);
@@ -603,6 +747,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         if (!_draft.HasItem) return;
         if (!now) { _previewIn = PreviewDelay; return; }
         _previewIn = -1f;
+        _askedMods = [.. _draft.Mods];
         _client.RequestPreview(_draft.ToSpec());
         _preview?.Status("Checking with the server...", Theme.TextMuted);
     }
@@ -612,6 +757,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         if (_preview is null || !_draft.HasItem) return;
         if (response.Success && response.Preview is { } preview)
         {
+            _previewMods = _askedMods;
             _preview.Show(preview);
             _preview.Status(preview.Foulborn ? "Valid Foulborn item. This is what Generate gives." : "Valid item. This is what Generate gives.", Theme.Success);
         }
@@ -634,6 +780,7 @@ public sealed class FoulbornCreatorTab : ITabPage
             Say("The last item is still being made.", Theme.Warning);
             return;
         }
+        _madeMods = [.. _draft.Mods];
         _preview?.SetGenerating(true);
         Say("Generating...", Theme.TextMuted);
     }
@@ -641,7 +788,11 @@ public sealed class FoulbornCreatorTab : ITabPage
     private void OnGenerated(FbBuildResponse response)
     {
         _preview?.SetGenerating(false);
-        if (response.Preview is { } preview) _preview?.Show(preview);
+        if (response.Preview is { } preview)
+        {
+            _previewMods = _madeMods;
+            _preview?.Show(preview);
+        }
         if (response.Success && response.Delivered)
         {
             // The held item is replaced (or gone): a later Generate makes a new item instead of replacing again.
@@ -670,6 +821,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _client.UniqueDetailReceived -= OnUniqueDetail;
         _client.BaseDetailReceived -= OnBaseDetail;
         _client.ModLookupReceived -= OnModLookup;
+        _client.ModTextReceived -= OnModText;
         _client.ImportCompleted -= OnImportCompleted;
         _client.HeldReceived -= OnHeld;
         _client.PreviewReceived -= OnPreview;

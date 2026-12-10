@@ -16,7 +16,7 @@ public sealed class FoulbornClient : IDisposable
     private readonly ReplyGate? _gate;
     private readonly List<IDisposable> _subscriptions = [];
     private int _nextId;
-    private int _classesId = -1, _basesId = -1, _uniquesId = -1, _baseDetailId = -1, _uniqueDetailId = -1, _modsId = -1, _lookupId = -1, _importId = -1, _heldId = -1;
+    private int _classesId = -1, _basesId = -1, _uniquesId = -1, _baseDetailId = -1, _uniqueDetailId = -1, _modsId = -1, _lookupId = -1, _modTextId = -1, _importId = -1, _heldId = -1;
     private int _previewId = -1, _generateId = -1;
     private float _generateElapsed;
 
@@ -32,6 +32,7 @@ public sealed class FoulbornClient : IDisposable
         _subscriptions.Add(context.Net.On<FbUniqueDetailResponse>(r => Raise(r.RequestId == _uniqueDetailId, () => UniqueDetailReceived?.Invoke(r))));
         _subscriptions.Add(context.Net.On<FbModsResponse>(r => Raise(r.RequestId == _modsId, () => ModsReceived?.Invoke(r))));
         _subscriptions.Add(context.Net.On<FbModLookupResponse>(r => Raise(r.RequestId == _lookupId, () => ModLookupReceived?.Invoke(r))));
+        _subscriptions.Add(context.Net.On<FbModTextResponse>(r => Raise(r.RequestId == _modTextId, () => ModTextReceived?.Invoke(r))));
         // Every Import's answer is raised, a late one (after the tab stopped waiting for it) included, so the codes it
         // could not make are not dropped with it.
         _subscriptions.Add(context.Net.On<FbImportResponse>(r => OnGameThread(() =>
@@ -49,6 +50,7 @@ public sealed class FoulbornClient : IDisposable
     public event Action<FbUniqueDetailResponse>? UniqueDetailReceived;
     public event Action<FbModsResponse>? ModsReceived;
     public event Action<FbModLookupResponse>? ModLookupReceived;
+    public event Action<FbModTextResponse>? ModTextReceived;
     /// <summary>An Import's answer, and whether it is the answer to the latest Import (false: a late one).</summary>
     public event Action<FbImportResponse, bool>? ImportCompleted;
     public event Action<FbHeldItemResponse>? HeldReceived;
@@ -87,6 +89,10 @@ public sealed class FoulbornClient : IDisposable
     /// <summary>Free mode: the game data's modifiers by id (a pasted item code).</summary>
     public void RequestModLookup(IReadOnlyList<string> ids) =>
         _context.Net.Send(new FbModLookupRequest(_lookupId = ++_nextId, ids));
+
+    /// <summary>Modifiers typed or pasted as the item words them.</summary>
+    public void RequestModText(FbModTextRequest request) =>
+        _context.Net.Send(request with { RequestId = _modTextId = ++_nextId });
 
     public void RequestMods(FbModsRequest request) =>
         _context.Net.Send(request with { RequestId = _modsId = ++_nextId });
@@ -152,6 +158,7 @@ public sealed class FoulbornClient : IDisposable
         BaseDetailReceived = null;
         UniqueDetailReceived = null;
         ModsReceived = null;
+        ModTextReceived = null;
         PreviewReceived = null;
         GenerateCompleted = null;
     }

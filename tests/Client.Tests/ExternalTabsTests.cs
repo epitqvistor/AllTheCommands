@@ -41,6 +41,13 @@ public class ExternalTabsTests
     }
 
     [Fact]
+    public void PublishPageSize_IsAPlainTupleOtherModsCanRead()
+    {
+        ExternalTabs.PublishPageSize(2330f, 1224f);
+        Assert.Equal((2330f, 1224f), Assert.IsType<ValueTuple<float, float>>(ExternalTabs.Registry()["page"]));
+    }
+
+    [Fact]
     public void Descriptors_OrderedByModId()
     {
         Tabs()["test.zz"] = Tab("Z");

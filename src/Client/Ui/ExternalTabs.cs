@@ -12,6 +12,8 @@ namespace DualMod.AllTheCommands.Client.Ui;
 ///   comes first and never removed.</item>
 ///   <item>Its entry <c>"host"</c> is an <c>Action&lt;string&gt;</c> that shows a line in the window's footer, present
 ///   while All The Commands is loaded.</item>
+///   <item>Its entry <c>"page"</c> is a <c>(float Width, float Height)</c>: the room a tab's layout has in the window, in
+///   .ui units, set before any tab is built (All The Commands 2.0.0 and later).</item>
 ///   <item>Its entry <c>"tabs"</c> is a <c>ConcurrentDictionary&lt;string, object&gt;</c>: mod id →
 ///   <c>(string Title, Action&lt;IUiControl&gt; Build, Action Shown, Action&lt;float&gt; Frame, Action Closed)</c>.
 ///   A mod adds its tab on load and removes it on unload. The window reads the list each time it opens, after its own
@@ -23,6 +25,7 @@ public static class ExternalTabs
     public const string Key = "AllTheCommands.ExternalTabs.v1";
     public const string HostEntry = "host";
     public const string TabsEntry = "tabs";
+    public const string PageEntry = "page";
 
     public sealed record Descriptor(string Id, (string Title, Action<IUiControl> Build, Action Shown, Action<float> Frame, Action Closed) Tab);
 
@@ -43,6 +46,8 @@ public static class ExternalTabs
         ArgumentNullException.ThrowIfNull(status);
         Registry()[HostEntry] = status;
     }
+
+    public static void PublishPageSize(float width, float height) => Registry()[PageEntry] = (width, height);
 
     public static void WithdrawHost() => Registry().TryRemove(HostEntry, out _);
 

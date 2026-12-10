@@ -9,7 +9,7 @@ namespace DualMod.AllTheCommands.Server;
 public enum Handler
 {
     Catalog, Values, Execute, Rolls, RollsBuild,
-    FbClasses, FbBases, FbUniques, FbBaseDetail, FbUniqueDetail, FbMods, FbModLookup, FbHeldItem, FbImport, FbBuild, FbBuildFree,
+    FbClasses, FbBases, FbUniques, FbBaseDetail, FbUniqueDetail, FbMods, FbModLookup, FbModText, FbHeldItem, FbImport, FbBuild, FbBuildFree,
     Voidstones, AtlasAll,
 }
 
@@ -46,6 +46,7 @@ public sealed class ServerAccess(ICommandHost host, bool enabled = true, Action<
         [Handler.FbUniqueDetail] = "item",
         [Handler.FbMods] = "item",
         [Handler.FbModLookup] = "item",
+        [Handler.FbModText] = "item",
         [Handler.FbHeldItem] = "item",
         [Handler.FbImport] = "item_give",
         [Handler.FbBuild] = "item",

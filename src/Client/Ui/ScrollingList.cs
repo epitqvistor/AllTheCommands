@@ -7,9 +7,11 @@ namespace DualMod.AllTheCommands.Client.Ui;
 /// <summary>One line of a <see cref="ScrollingList"/>.</summary>
 /// <param name="Text">What the row shows.</param>
 /// <param name="Colour">The label colour (a <see cref="Theme"/> value).</param>
-/// <param name="Selectable">Headers are not: clicking one does nothing.</param>
+/// <param name="Selectable">Clicking a row that is not does nothing.</param>
 /// <param name="Tooltip">Shown while the row is hovered; null for none.</param>
-public sealed record ListRow(string Text, string Colour, bool Selectable = true, Func<TooltipContent?>? Tooltip = null);
+/// <param name="Header">Never shaded or highlighted, also when it can be clicked.</param>
+public sealed record ListRow(string Text, string Colour, bool Selectable = true, Func<TooltipContent?>? Tooltip = null,
+    bool Header = false);
 
 /// <summary>
 /// A selectable, scrollable list of text rows. The rows sit straight in a native <c>ScrollableFrame</c>, one every
@@ -85,7 +87,7 @@ public sealed class ScrollingList : IDisposable
     private bool _scrollToUnmeasured;
     private bool _warned;
 
-    /// <summary>Raised with the clicked row index (never a header).</summary>
+    /// <summary>Raised with the clicked row's index (only selectable rows).</summary>
     public event Action<int>? RowSelected;
 
     /// <param name="small">Rows in the small font (for long values such as suggestions).</param>
@@ -205,6 +207,10 @@ public sealed class ScrollingList : IDisposable
                 _context.Logger.Warn($"{_rowUi} has no row_button; list rows cannot be clicked.");
             }
             highlight?.SetSize(_rowWidth, Theme.RowHeight - 2f);
+            // Every other entry is shaded (by entry, not by line: the lines of a wrapped one belong together).
+            IUiControl? stripe = window.Find<IUiControl>("row_stripe");
+            stripe?.SetSize(_rowWidth, Theme.RowHeight);
+            if (stripe is not null && row.Selectable && !row.Header && index % 2 == 1) stripe.Visible = true;
             if (highlight is not null && index == _selected) highlight.Visible = true; // selected before this row was made
             if (window.Find<ILabel>("row_label") is { } label)
             {
@@ -225,6 +231,7 @@ public sealed class ScrollingList : IDisposable
             Own(window);
             Own(button);
             Own(highlight);
+            Own(stripe);
             Own(window.Find<ILabel>("row_label"));
         }
     }
@@ -384,24 +391,32 @@ public sealed class ScrollingList : IDisposable
         float top = _firstLine[index] * Theme.RowHeight;
         if (top < _settledTop || top + Theme.RowHeight > _settledTop + _height)
         {
-            float maxTop = Math.Max(0f, LineCount * Theme.RowHeight - _height);
-            _settledTop = Math.Min(maxTop,
-                Math.Max(0f, MathF.Floor((top - _height / 3f) / Theme.RowHeight) * Theme.RowHeight));
-            // Right after SetRows the game's range is still the old rows': clamped now, so finish it in OnFrame.
-            // Rounded like MoveTo: the game keeps the offset as a whole number.
-            _pendingScroll = MathF.Round(_settledTop / _unitsPerOffset);
-            _pendingFrames = 10;
-            _pendingLines = Math.Min(_lines.Count, (int)MathF.Ceiling((_settledTop + _height) / Theme.RowHeight));
-            _scrollToUnmeasured = !_scaleKnown;
-            _scroll.SetScrollOffset(_pendingScroll);
-            _ownOffset = _scroll.ScrollOffset;
+            ScrollToTop(MathF.Floor((top - _height / 3f) / Theme.RowHeight) * Theme.RowHeight);
         }
+    }
+
+    /// <summary>How far the list is scrolled, in layout units (a whole number of rows).</summary>
+    public float Top => _settledTop;
+
+    /// <summary>Scrolls so the content starts this far down, as far as there are rows.</summary>
+    public void ScrollToTop(float top)
+    {
+        float maxTop = Math.Max(0f, LineCount * Theme.RowHeight - _height);
+        _settledTop = Math.Clamp(top, 0f, maxTop);
+        // Right after SetRows the game's range is still the old rows': clamped now, so finish it in OnFrame.
+        // Rounded like MoveTo: the game keeps the offset as a whole number.
+        _pendingScroll = MathF.Round(_settledTop / _unitsPerOffset);
+        _pendingFrames = 10;
+        _pendingLines = Math.Min(_lines.Count, (int)MathF.Ceiling((_settledTop + _height) / Theme.RowHeight));
+        _scrollToUnmeasured = !_scaleKnown;
+        _scroll.SetScrollOffset(_pendingScroll);
+        _ownOffset = _scroll.ScrollOffset;
     }
 
     private void OnRowClicked(int index)
     {
         if (index < 0 || index >= _rows.Count || !_rows[index].Selectable) return;
-        Highlight(index);
+        if (!_rows[index].Header) Highlight(index);
         RowSelected?.Invoke(index);
     }
 

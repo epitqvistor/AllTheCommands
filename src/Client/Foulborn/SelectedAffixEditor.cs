@@ -13,7 +13,7 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 /// </summary>
 public sealed class SelectedAffixEditor : IDisposable
 {
-    private const float ListWidth = 530f;
+    private static float ListWidth => WindowLayout.Current.ModifierList;
 
     private readonly IClientContext _context;
     private readonly ScrollingList _list;
@@ -55,7 +55,7 @@ public sealed class SelectedAffixEditor : IDisposable
         On("editor_allrand_button", () => RollAll(FoulbornDraft.RollKind.Random));
         On("editor_clear_button", ClearAdded);
 
-        _list = new ScrollingList(context, layout.Require<IUiControl>("editor_list_host"), "atc_fb_sel", ListWidth, 6 * Theme.RowHeight, small: true, wrap: true);
+        _list = new ScrollingList(context, layout.Require<IUiControl>("editor_list_host"), "atc_fb_sel", ListWidth, 8 * Theme.RowHeight, small: true, wrap: true);
         _list.RowSelected += i => { _selected = i; ShowSelected(); };
         ShowRows();
     }
@@ -146,7 +146,7 @@ public sealed class SelectedAffixEditor : IDisposable
     {
         if (Selected is not { } mod)
         {
-            UiBits.Set(_range, _draft?.HasItem == true ? "Select a modifier to edit its values" : "Choose an item first", 520f, TextFit.Small, Theme.TextMuted);
+            UiBits.Set(_range, _draft?.HasItem == true ? "Select a modifier to edit its values" : "Choose an item first", WindowLayout.Current.ModifierWidth, TextFit.Small, Theme.TextMuted);
             _values.Write(string.Empty);
             return;
         }
@@ -157,7 +157,7 @@ public sealed class SelectedAffixEditor : IDisposable
         });
         string why = (mod.Empowered ? " (empowered)" : "") + (_draft!.VolatileScales(mod) ? " (Volatile Vaal)" : "")
             + (_draft.Free ? " (free: any value)" : "");
-        UiBits.Set(_range, $"Range: {string.Join(" | ", ranges)}{why}", 520f, TextFit.Small, Theme.Text);
+        UiBits.Set(_range, $"Range: {string.Join(" | ", ranges)}{why}", WindowLayout.Current.ModifierWidth, TextFit.Small, Theme.Text);
         _values.Write(string.Join(" ", mod.Values.Select(v => v.ToString(CultureInfo.InvariantCulture))));
         if (_removeCaption is not null) _removeCaption.Text = mod.Role == FoulbornRole.Mutated ? "Restore" : "Remove";
         if (_fractureCaption is not null) _fractureCaption.Text = mod.Fractured ? "Unfracture" : "Fracture";

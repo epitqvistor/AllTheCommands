@@ -3,7 +3,7 @@
   "name": "All The Commands",
   "description": "An in-game window that runs the chat commands (GM Commands, the server's own and other mods') from organised, searchable panels, and an Item Creator for Foulborn uniques and base items.",
   "author": "epitqvistor",
-  "version": "1.5.4",
+  "version": "2.0.0",
   "compatibleClientVersions": [
     "0.7.3-beta"
   ],
@@ -24,8 +24,11 @@
     "payloadDir": "client",
     "overlays": [
       "Metadata/UI/Mods/all-the-commands/Panel.ui",
+      "Metadata/UI/Mods/all-the-commands/PanelCompact.ui",
       "Metadata/UI/Mods/all-the-commands/GmCommandsTab.ui",
+      "Metadata/UI/Mods/all-the-commands/GmCommandsTabCompact.ui",
       "Metadata/UI/Mods/all-the-commands/FoulbornTab.ui",
+      "Metadata/UI/Mods/all-the-commands/FoulbornTabCompact.ui",
       "Metadata/UI/Mods/all-the-commands/ListRow.ui",
       "Metadata/UI/Mods/all-the-commands/ListRowSmall.ui"
     ],

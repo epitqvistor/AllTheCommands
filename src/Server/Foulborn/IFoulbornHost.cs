@@ -31,6 +31,9 @@ public interface IFoulbornCatalog
 
     /// <summary>Free mode: any modifier of the game data by its Mods.dat Id, worded with its own ranges, or null.</summary>
     FbModInfo? AnyMod(string id);
+
+    /// <summary>A modifier's lines at these values (one per stat), as the item shows them.</summary>
+    IReadOnlyList<string> Word(FbModInfo mod, IReadOnlyList<int> values);
 }
 
 /// <summary>What building an item did. <paramref name="NoRoom"/>: built, but the inventory had no room for it.</summary>

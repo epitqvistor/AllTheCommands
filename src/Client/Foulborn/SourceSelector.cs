@@ -15,7 +15,7 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 public sealed class SourceSelector : IDisposable
 {
     private const int PageSize = 40;
-    private const float ListWidth = 328f;
+    private static float ListWidth => WindowLayout.Current.SourceList;
     private const string AllClasses = "All item classes";
 
     private readonly IClientContext _context;
@@ -23,8 +23,8 @@ public sealed class SourceSelector : IDisposable
     private readonly ScrollingList _list;
     private readonly PolledTextBox _search;
     private readonly ClassPicker _classPicker;
-    private readonly ILabel? _title, _count, _page, _toggleCaption, _selName, _selBase;
-    private readonly ILabel?[] _selLines;
+    private readonly IButton? _toggle;
+    private readonly ILabel? _title, _count, _page, _toggleCaption;
 
     private IReadOnlyList<FbClassInfo> _classes = [];
     private List<string> _classIds = [""];
@@ -49,9 +49,6 @@ public sealed class SourceSelector : IDisposable
         _count = layout.Find<ILabel>("source_count_label");
         _page = layout.Find<ILabel>("source_page_label");
         _toggleCaption = UiBits.CaptionOf(layout, "source_toggle_button");
-        _selName = layout.Find<ILabel>("source_sel_name");
-        _selBase = layout.Find<ILabel>("source_sel_base");
-        _selLines = [layout.Find<ILabel>("source_sel_line_0"), layout.Find<ILabel>("source_sel_line_1")];
 
         _search = new PolledTextBox(layout.Require<ITextBox>("source_search_box"), 64);
         _search.Settled += _ => Reload(0);
@@ -62,7 +59,8 @@ public sealed class SourceSelector : IDisposable
         _classPicker.SetItems([AllClasses], 0);
         _classPicker.Changed += () => Reload(0);
 
-        if (layout.Find<IButton>("source_toggle_button") is { } toggle)
+        _toggle = layout.Find<IButton>("source_toggle_button");
+        if (_toggle is { } toggle)
             toggle.Clicked += () =>
             {
                 _filter = (UniqueFilter)(((int)_filter + 1) % 3);
@@ -76,7 +74,7 @@ public sealed class SourceSelector : IDisposable
         if (layout.Find<IButton>("source_next_button") is { } next)
             next.Clicked += () => { if (_offset + PageSize < _total) Reload(_offset + PageSize); };
 
-        _list = new ScrollingList(context, layout.Require<IUiControl>("source_list_host"), "atc_fb_src", ListWidth, 14 * Theme.RowHeight, small: true, wrap: true);
+        _list = new ScrollingList(context, layout.Require<IUiControl>("source_list_host"), "atc_fb_src", ListWidth, 24 * Theme.RowHeight, wrap: true);
         _list.RowSelected += OnRowSelected;
 
         _client.ClassesReceived += OnClasses;
@@ -91,39 +89,10 @@ public sealed class SourceSelector : IDisposable
         _mode = mode;
         _selectedKey = null;
         _classPicker.Close();
-        UiBits.Set(_title, mode == FoulbornMode.Unique ? "UNIQUE TEMPLATE" : "ITEM BASE", 316f, TextFit.SmallCaps, Theme.Gold);
+        UiBits.Set(_title, mode == FoulbornMode.Unique ? "1. CHOOSE A UNIQUE" : "1. CHOOSE A BASE", WindowLayout.Current.SourceWidth, TextFit.SmallCaps, Theme.Gold);
         ShowToggle();
         FillClasses();
         Reload(0);
-    }
-
-    /// <summary>Shows what the draft starts from under the list.</summary>
-    public void ShowSelection(FoulbornDraft draft)
-    {
-        if (!draft.HasItem)
-        {
-            UiBits.Set(_selName, "Choose an item", 320f, TextFit.Normal, Theme.TextMuted);
-            UiBits.Set(_selBase, draft.Mode == FoulbornMode.Unique ? "Pick one from the list." : "Pick one from the list.", 320f, TextFit.Small);
-            foreach (var line in _selLines) UiBits.Set(line, string.Empty, 320f, TextFit.Small);
-            return;
-        }
-        if (draft.Mode == FoulbornMode.Unique && draft.Unique is { } unique)
-        {
-            UiBits.Set(_selName, unique.Name, 320f, TextFit.Normal, FoulbornColours.UniqueName);
-            UiBits.Set(_selBase, $"{unique.BaseName} - {unique.ClassName}" + (unique.Legacy ? " - legacy version" : ""),
-                320f, TextFit.Small, Theme.TextMuted);
-            UiBits.Set(_selLines[0], unique.Mutations > 0 ? $"{unique.Mutations} Foulborn modifier(s) available" : "No Foulborn version of this unique",
-                320f, TextFit.Small, unique.Mutations > 0 ? FoulbornColours.Mutated : Theme.TextFaint);
-            UiBits.Set(_selLines[1], draft.Base?.ImplicitLines.FirstOrDefault() ?? string.Empty, 320f, TextFit.Small, FoulbornColours.Modifier);
-        }
-        else if (draft.Base is { } baseInfo)
-        {
-            UiBits.Set(_selName, baseInfo.Name, 320f, TextFit.Normal, FoulbornColours.NormalName);
-            UiBits.Set(_selBase, $"{baseInfo.ClassName} - drop level {baseInfo.DropLevel} - {baseInfo.Width}x{baseInfo.Height}", 320f, TextFit.Small, Theme.TextMuted);
-            for (int i = 0; i < _selLines.Length; i++)
-                UiBits.Set(_selLines[i], baseInfo.ImplicitLines.ElementAtOrDefault(i) ?? (i == 0 ? "No implicit modifier" : string.Empty),
-                    320f, TextFit.Small, i < baseInfo.ImplicitLines.Count ? FoulbornColours.Modifier : Theme.TextFaint);
-        }
     }
 
     public void OnFrame(float deltaSeconds)
@@ -135,8 +104,10 @@ public sealed class SourceSelector : IDisposable
 
     private void ShowToggle()
     {
+        // It only filters uniques, so the item bases have no use for it.
+        if (_toggle is not null) _toggle.Visible = _mode == FoulbornMode.Unique;
         if (_toggleCaption is null) return;
-        _toggleCaption.Text = _mode != FoulbornMode.Unique ? "" : _filter switch
+        _toggleCaption.Text = _filter switch
         {
             UniqueFilter.FoulbornOnly => "Foulborn: only",
             UniqueFilter.All => "Foulborn: all",

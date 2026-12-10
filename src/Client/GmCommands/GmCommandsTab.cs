@@ -14,7 +14,7 @@ public sealed class GmCommandsTab : ITabPage
 {
     private const string AllCategories = "All categories";
     private const float SearchDelay = 0.15f;
-    private const float CategoryPopupWidth = 300f;
+    private const float CategoryPopupWidth = 380f;
 
     private readonly IClientContext _context;
     private readonly CommandClient _client;
@@ -33,7 +33,12 @@ public sealed class GmCommandsTab : ITabPage
     private IReadOnlyList<CommandEntry> _entries = [];
     /// <summary>The commands the list shows; null while it shows a message instead.</summary>
     private IReadOnlyList<CommandInfo>? _shownCommands;
-    private List<CommandEntry?> _rowEntries = [];
+    /// <summary>What each row of the list is; empty while it shows a message.</summary>
+    private List<CommandRow> _rows = [];
+    /// <summary>The open categories (none at first), kept while the game runs: closing the window frees this tab.</summary>
+    private static readonly HashSet<string> OpenCategories = [];
+    /// <summary>A header was clicked; the list is rebuilt on the next frame, as that destroys the clicked row.</summary>
+    private bool _toggled;
     private List<string> _categories = [AllCategories];
     private CommandEntry? _selected;
     private float _searchDelay = -1f;
@@ -57,7 +62,7 @@ public sealed class GmCommandsTab : ITabPage
     private IUiWindow? LoadLayout(IUiControl page)
     {
         IUiService ui = _context.Game.Ui;
-        string path = AllTheCommandsProtocol.GmTabUiPath;
+        string path = WindowLayout.Current.Ui(AllTheCommandsProtocol.GmTabUiPath);
 
         // No window ids: a registered id outlives a window the game freed, and the next open would "replace" it.
         IUiWindow direct = ui.CreateWindowInto(page, path, null);
@@ -67,7 +72,7 @@ public sealed class GmCommandsTab : ITabPage
 
         IUiControl host = ui.CreateFrame(page, "atc_gm_tab_host");
         host.SetPosition(0f, 0f);
-        host.SetSize(1144f, 700f);
+        host.SetSize(WindowLayout.Current.Inner, WindowLayout.TabsHeight);
         IUiWindow hosted = ui.CreateWindowInto(host, path, null);
         if (hosted.NativeHandle != nint.Zero)
         {
@@ -119,7 +124,7 @@ public sealed class GmCommandsTab : ITabPage
         ShowCategories();
 
         IUiControl listHost = _layout.Require<IUiControl>("list_host");
-        _list = new ScrollingList(_context, listHost, "atc_cmd", 408f, 22 * Theme.RowHeight);
+        _list = new ScrollingList(_context, listHost, "atc_cmd", WindowLayout.Current.CommandList, 31 * Theme.RowHeight);
         _list.RowSelected += OnRowSelected;
 
         _detail = new CommandDetailView(_context, _client, _main, _layout.Require<IUiControl>("detail_panel"));
@@ -146,6 +151,11 @@ public sealed class GmCommandsTab : ITabPage
     {
         _client.OnFrame(deltaSeconds);
         _detail?.OnFrame(deltaSeconds);
+        if (_toggled)
+        {
+            _toggled = false;
+            Refilter(keepTop: true);
+        }
         _list?.OnFrame();
         _categoryList?.OnFrame();
         // The search box's TextChanged never fires on 3.29 (see TextBoxText), so its text is polled.
@@ -190,7 +200,7 @@ public sealed class GmCommandsTab : ITabPage
         Refilter();
     }
 
-    private void Refilter()
+    private void Refilter(bool keepTop = false)
     {
         if (_list is null) return;
         string query = _search is null ? string.Empty : TextBoxText.Read(_search).Trim();
@@ -199,37 +209,39 @@ public sealed class GmCommandsTab : ITabPage
         List<CommandEntry> visible = [.. _entries.Where(e =>
             (category == AllCategories || e.Category == category) && e.Matches(query))];
 
-        var rows = new List<ListRow>();
-        _rowEntries = [];
-        string? lastCategory = null;
         bool grouped = category == AllCategories;
-        int selectRow = -1;
-        foreach (CommandEntry entry in visible)
-        {
-            if (grouped && entry.Category != lastCategory)
-            {
-                lastCategory = entry.Category;
-                rows.Add(new ListRow(entry.Category.ToUpperInvariant(), Theme.Accent, Selectable: false));
-                _rowEntries.Add(null);
-            }
+        // A search opens every category it found something in, so its headers have nothing to open or close.
+        bool searching = query.Length > 0;
+        _rows = grouped
+            ? CommandRows.Grouped(visible, OpenCategories, openAll: searching)
+            : [.. visible.Select(e => new CommandRow(e.Category, e))];
 
-            CommandEntry captured = entry;
-            if (ReferenceEquals(entry, _selected) || (entry.Name == _selected?.Name))
+        var rows = new List<ListRow>();
+        int selectRow = -1;
+        foreach (CommandRow row in _rows)
+        {
+            if (row.Entry is not { } entry)
+            {
+                string sign = searching ? string.Empty : row.Open ? "-  " : "+  ";
+                rows.Add(new ListRow($"{sign}{row.Category.ToUpperInvariant()}  ({row.CommandCount})", Theme.Accent,
+                    Selectable: !searching, Header: true));
+                continue;
+            }
+            if (entry.Name == _selected?.Name)
                 selectRow = rows.Count;
-            rows.Add(new ListRow((grouped ? "   " : string.Empty) + entry.Title, entry.Destructive ? Theme.Warning : Theme.Text,
-                Tooltip: () => Tooltip(captured)));
-            _rowEntries.Add(entry);
+            rows.Add(new ListRow((grouped ? "      " : string.Empty) + entry.Title, entry.Destructive ? Theme.Warning : Theme.Text,
+                Tooltip: () => Tooltip(entry)));
         }
 
         if (rows.Count == 0)
-        {
-            rows.Add(new ListRow(query.Length > 0 ? $"No command matches \"{query}\"" : "No commands", Theme.TextFaint, Selectable: false));
-            _rowEntries.Add(null);
-        }
+            rows.Add(new ListRow(searching ? $"No command matches \"{query}\"" : "No commands", Theme.TextFaint, Selectable: false));
 
+        float top = _list.Top;
         _list.SetRows(rows, selectRow);
         if (!_listDescribed) { _listDescribed = true; _context.Logger.Info($"[list] {_list.Describe()}"); }
-        if (selectRow >= 0) _list.ScrollTo(selectRow);
+        // Opening or closing a category changes only what is below its header, so the list stays where it is.
+        if (keepTop) _list.ScrollToTop(top);
+        else if (selectRow >= 0) _list.ScrollTo(selectRow);
         if (_count is not null)
             _count.Text = visible.Count == _entries.Count
                 ? $"{_entries.Count} commands"
@@ -252,7 +264,15 @@ public sealed class GmCommandsTab : ITabPage
 
     private void OnRowSelected(int index)
     {
-        if (index < 0 || index >= _rowEntries.Count || _rowEntries[index] is not { } entry) return;
+        if (index < 0 || index >= _rows.Count) return;
+        if (_rows[index].Entry is not { } entry)
+        {
+            string category = _rows[index].Category;
+            if (!OpenCategories.Remove(category)) OpenCategories.Add(category);
+            _toggled = true;
+            CloseCategories();
+            return;
+        }
         _selected = entry;
         _detail?.ShowEntry(entry);
         CloseCategories();
@@ -307,7 +327,7 @@ public sealed class GmCommandsTab : ITabPage
 
     private void ShowMessageRow(string text)
     {
-        _rowEntries = [null];
+        _rows = [];
         _shownCommands = null;
         _list?.SetRows([new ListRow(text, Theme.TextFaint, Selectable: false)]);
         if (_count is not null) _count.Text = string.Empty;

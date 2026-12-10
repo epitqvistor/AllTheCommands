@@ -23,7 +23,7 @@ public sealed class PresetBar
     public PresetBar(IClientContext context, IUiWindow layout, PresetStore store)
     {
         _store = store;
-        _combo = UiBits.Combo(context.Game.Ui, layout.Require<IUiControl>("preset_host"), "atc_fb_preset_combo", 252f, 32f, [None]);
+        _combo = UiBits.Combo(context.Game.Ui, layout.Require<IUiControl>("preset_host"), "atc_fb_preset_combo", WindowLayout.Current.PresetList, 36f, [None]);
         _name = new PolledTextBox(layout.Require<ITextBox>("preset_name_box"), 48, delay: 1000f);
         _combo.SelectionChanged += _ => { if (_combo.SelectedText is { } n && n != None) _name.Write(n); };
 

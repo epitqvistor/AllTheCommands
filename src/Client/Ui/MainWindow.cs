@@ -51,8 +51,10 @@ public sealed class MainWindow : IDisposable
         if (leftovers > 0)
             context.Logger.Warn($"Removed {leftovers} leftover '{AllTheCommandsProtocol.PanelWindowId}' control(s) before opening the window.");
 
+        WindowLayout.Choose(Screen()?.Width);
+        ExternalTabs.PublishPageSize(WindowLayout.Current.Tab, WindowLayout.TabHeight);
         // No window id: an id would register the window globally and the next open would "replace" (touch) this one.
-        _window = context.Game.Ui.CreateWindowInto(host, AllTheCommandsProtocol.PanelUiPath, null);
+        _window = context.Game.Ui.CreateWindowInto(host, WindowLayout.Current.Ui(AllTheCommandsProtocol.PanelUiPath), null);
         if (_window.NativeHandle == nint.Zero)
         {
             _window.Dispose();
@@ -111,7 +113,7 @@ public sealed class MainWindow : IDisposable
     public void SetStatus(string text, string? colour = null)
     {
         if (_disposed || _status is null) return;
-        _statusTips.Set(_status, text, 700f, TextFit.Small); // status_label in Panel.ui is 700 wide
+        _statusTips.Set(_status, text, WindowLayout.Current.StatusWidth, TextFit.Small);
         _status.ForegroundColor = colour ?? Theme.TextMuted;
     }
 
@@ -140,7 +142,7 @@ public sealed class MainWindow : IDisposable
         PanelTooltip.OnFrame();
     }
 
-    // SetPosition places the window relative to the spot its float = centre puts it (and drops Panel.ui's y = 70), so
+    // SetPosition places the window relative to the spot its float = centre puts it (and drops Panel.ui's y), so
     // that spot is measured with SetPosition(0, 0), as Spectre Manager does; the rect follows at once, so nothing shows.
     // The title bar is the header without the close button at its right end.
     // Null until the game has laid the window and its header out; OnFrame tries again each frame.

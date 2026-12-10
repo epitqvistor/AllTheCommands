@@ -1,0 +1,376 @@
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using DualMod.AllTheCommands.Shared;
+
+namespace DualMod.AllTheCommands.Server.Foulborn;
+
+/// <summary>
+/// Reads modifiers typed or pasted as the item words them ("+90 to maximum Life"), as Path of Building does. The text
+/// with its numbers taken out is the modifier's template; the numbers are then turned back into stat values by wording
+/// the modifier at two far values and interpolating (every stat description handler is linear), and the result is worded
+/// again and must read the same.
+/// </summary>
+public static partial class ModTextMatcher
+{
+    /// <summary>Most modifiers offered for one line, and most suggestions for one that is not understood.</summary>
+    private const int MaxCandidates = 3, MaxSuggestions = 3;
+
+    // Far from 0, so plurals and "always" variants of a wording are past, yet within what free mode allows.
+    private const int Probe = 60_000;
+
+    /// <summary>A text split into its template (numbers as "#", lower case) and its numbers.</summary>
+    public sealed record Parsed(string Template, double[] Numbers)
+    {
+        public bool Same(Parsed other) => Template == other.Template && Numbers.Length == other.Numbers.Length
+            && Numbers.Zip(other.Numbers).All(p => Math.Abs(p.First - p.Second) < 0.0051);
+    }
+
+    /// <summary>A group of modifiers searched by their wording.</summary>
+    public sealed class Index
+    {
+        private readonly Dictionary<string, List<FbModInfo>> _whole = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, FbModInfo> _part = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<string>> _wordsOf = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _vocabulary = new(StringComparer.Ordinal);
+
+        public Index(IEnumerable<FbModInfo> mods, Func<FbModInfo, IReadOnlyList<int>, IReadOnlyList<string>> word)
+        {
+            foreach (var mod in mods)
+            {
+                if (mod.Lines.Count == 0 || mod.Stats.Any(s => FoulbornProtocol.IsScalingStat(s.Stat))) continue;
+                var templates = mod.Lines.Select(l => Parse(l).Template).ToList();
+                string whole = string.Join('\n', templates);
+                if (!_whole.TryGetValue(whole, out var list))
+                {
+                    _whole[whole] = list = [];
+                    _wordsOf[whole] = [.. Words(whole)];
+                    _vocabulary.UnionWith(_wordsOf[whole]);
+                }
+                list.Add(mod);
+                if (templates.Count > 1) foreach (string t in templates) _part.TryAdd(t, mod);
+                MaxLines = Math.Max(MaxLines, templates.Count);
+                // One of something is worded without its number ("an additional Arrow"): more of it is found too.
+                if (!mod.Stats.Any(s => s is { Min: 1, Max: 1 })) continue;
+                var several = word(mod, [.. mod.Stats.Select(s => s is { Min: 1, Max: 1 } ? 2 : s.Max)]).Select(l => Parse(l).Template).ToList();
+                string more = string.Join('\n', several);
+                if (more.Length == 0 || more == whole) continue;
+                if (!_whole.TryGetValue(more, out var others)) _whole[more] = others = [];
+                others.Add(mod);
+            }
+        }
+
+        public int MaxLines { get; private set; } = 1;
+
+        public IReadOnlyList<FbModInfo> Find(string template) => _whole.TryGetValue(template, out var list) ? list : [];
+
+        /// <summary>A modifier of several lines, this being one of them.</summary>
+        public FbModInfo? Part(string template) => _part.GetValueOrDefault(template);
+
+        /// <summary>The wordings closest to a text: those sharing most of its words, misspelt ones included.</summary>
+        public IReadOnlyList<string> Suggest(string template)
+        {
+            var asked = Words(template).ToList();
+            if (asked.Count == 0) return [];
+            var likeness = asked.Select(a => _vocabulary.Select(v => (Word: v, Score: Likeness(a, v))).Where(x => x.Score > 0)
+                .ToDictionary(x => x.Word, x => x.Score, StringComparer.Ordinal)).ToList();
+            return [.. _wordsOf
+                .Where(kv => kv.Value.Count > 0)
+                .Select(kv => (kv.Key, Score: likeness.Sum(l => kv.Value.Max(w => l.GetValueOrDefault(w))) * 2 / (asked.Count + kv.Value.Count)))
+                .Where(x => x.Score >= 0.45)
+                .OrderByDescending(x => x.Score).ThenBy(x => x.Key.Length).ThenBy(x => x.Key, StringComparer.Ordinal)
+                .Take(MaxSuggestions)
+                .Select(x => string.Join(" / ", _whole[x.Key][0].Lines))];
+        }
+
+        private static IEnumerable<string> Words(string template) =>
+            template.Split([' ', '\n', '#', '%', ',', '.', '+', '(', ')', ':'], StringSplitOptions.RemoveEmptyEntries).Distinct();
+    }
+
+    /// <summary>Everything one request is read against.</summary>
+    /// <param name="Groups">The item's own pools, most wanted first; the pools of one group are equal.</param>
+    /// <param name="Word">A modifier's lines at given values.</param>
+    public sealed record Scope(IReadOnlyList<IReadOnlyList<(string Pool, IReadOnlyList<FbModInfo> Mods)>> Groups,
+        IReadOnlyList<FbModInfo> AnyMods, Func<FbModInfo, IReadOnlyList<int>, IReadOnlyList<string>> Word, bool Free);
+
+    // The all-modifiers list is made once per league, so its index is too.
+    private static readonly ConditionalWeakTable<IReadOnlyList<FbModInfo>, Index> AnyIndexes = new();
+
+    public static IReadOnlyList<FbTextMod> Match(IReadOnlyList<string> lines, Scope scope)
+    {
+        var any = AnyIndexes.GetValue(scope.AnyMods, l => new Index(l, scope.Word));
+        var groups = scope.Groups.Select(g => g.Select(p => (p.Pool, Index: new Index(p.Mods, scope.Word))).ToList()).ToList();
+        var own = new Index(scope.Groups.SelectMany(g => g).SelectMany(p => p.Mods), scope.Word);
+        var search = scope.Free ? any : own;
+        Func<string, bool> known = t => own.Find(t).Count > 0 || any.Find(t).Count > 0;
+        var parsed = new List<(string Text, string Tag, Parsed Read)>();
+        foreach (string l in lines)
+        {
+            string tag = ModTextLines.TagOf(l), text = ModTextLines.Untag(l);
+            double roll = RangeOf(l);
+            // The lines of one modifier may be typed as one, the way the lists show them.
+            string[] parts = text.Split(" / ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var read = parts.Select(p => (Text: p, Tag: tag, Read: Parse(p, roll))).ToList();
+            if (read.Count > 1 && known(Join(read).Read.Template)) parsed.Add(Join(read));
+            else parsed.AddRange(read);
+        }
+
+        var results = new List<FbTextMod>();
+        for (int i = 0; i < parsed.Count;)
+        {
+            var (found, taken) = From(i);
+            results.Add(found);
+            i += taken;
+        }
+        return results;
+
+        static (string Text, string Tag, Parsed Read) Join(IReadOnlyList<(string Text, string Tag, Parsed Read)> run) =>
+            (string.Join(" / ", run.Select(t => t.Text)), run[0].Tag,
+                new Parsed(string.Join('\n', run.Select(t => t.Read.Template)), [.. run.SelectMany(t => t.Read.Numbers)]));
+
+        // The modifier at a line: several lines make one when they are not all modifiers of their own.
+        (FbTextMod Found, int Lines) From(int at)
+        {
+            var single = One(parsed[at].Text, parsed[at].Tag, parsed[at].Read);
+            (FbTextMod, int)? failed = null;
+            for (int n = Math.Min(Math.Max(own.MaxLines, any.MaxLines), parsed.Count - at); n > 1; n--)
+            {
+                var run = parsed.Skip(at).Take(n).ToList();
+                var whole = Join(run);
+                if (!known(whole.Read.Template) || run.All(t => One(t.Text, t.Tag, t.Read).Candidates.Count > 0)) continue;
+                var found = One(whole.Text, whole.Tag, whole.Read);
+                if (found.Candidates.Count > 0) return (found, n);
+                if (run.Any(t => search.Find(t.Read.Template).Count == 0)) failed ??= (found, n);
+            }
+            return single.Candidates.Count == 0 && failed is { } f ? f : (single, 1);
+        }
+
+        FbTextMod One(string line, string tag, Parsed wanted) => scope.Free ? FreeMod(line, tag, wanted) : RuledMod(line, tag, wanted);
+
+        FbTextMod FreeMod(string line, string tag, Parsed wanted)
+        {
+            string pool = tag switch
+            {
+                ModTextLines.Implicit => FoulbornPool.AnyImplicit,
+                ModTextLines.Enchant => FoulbornPool.AnyEnchant,
+                ModTextLines.Scourge => FoulbornPool.AnyScourge,
+                _ => FoulbornPool.AnyExplicit,
+            };
+            // The item's own pools first: two modifiers may read alike, one local to the item and one not.
+            var home = groups.SelectMany(g => g).SelectMany(p => p.Index.Find(wanted.Template)).OrderBy(Tier);
+            var rest = any.Find(wanted.Template).OrderBy(m => m.Id.Contains("Royale", StringComparison.Ordinal) ? 4 : m.Generation switch { 1 or 2 => 0, 3 => 1, 5 => 2, _ => 3 });
+            foreach (var mods in new[] { home.ToList(), rest.ToList() })
+            {
+                FbTextCandidate? first = null;
+                foreach (var mod in mods)
+                {
+                    if (Solve(mod, wanted, scope.Word) is not { } values) continue;
+                    var found = new FbTextCandidate(pool, mod, values);
+                    if (Outside(mod, values) == 0) return new FbTextMod(line, [found], null, []);
+                    first ??= found;
+                }
+                if (first is not null)
+                    return first.Values.All(v => Math.Abs((long)v) <= FoulbornProtocol.FreeValueLimit)
+                        ? new FbTextMod(line, [first], null, [])
+                        : new FbTextMod(line, [], $"Free mode takes values up to {FoulbornProtocol.FreeValueLimit.ToString("N0", CultureInfo.InvariantCulture)}.", []);
+            }
+            return Unknown(line, wanted, any);
+        }
+
+        FbTextMod RuledMod(string line, string tag, Parsed wanted)
+        {
+            if (tag is ModTextLines.Enchant or ModTextLines.Scourge)
+                return new FbTextMod(line, [], $"Only Free mode can add {(tag == ModTextLines.Enchant ? "an enchantment" : "a scourge modifier")}.", []);
+            FbTextCandidate? nearest = null;
+            double distance = double.MaxValue;
+            foreach (var group in groups)
+            {
+                var found = new List<FbTextCandidate>();
+                foreach (var (pool, index) in group)
+                {
+                    if (tag == ModTextLines.Implicit && pool is not (FoulbornPool.UniqueImplicit or FoulbornPool.Corrupted or FoulbornPool.Eldritch)) continue;
+                    foreach (var mod in index.Find(wanted.Template))
+                    {
+                        if (Solve(mod, wanted, scope.Word) is not { } values) continue;
+                        double outside = Outside(mod, values);
+                        var candidate = new FbTextCandidate(pool, mod, values);
+                        if (outside == 0) found.Add(candidate);
+                        else if (outside < distance) (nearest, distance) = (candidate, outside);
+                    }
+                }
+                if (found.Count > 0) return new FbTextMod(line, [.. found.OrderBy(c => Tier(c.Mod)).Take(MaxCandidates)], null, []);
+            }
+            if (nearest is not null)
+                return new FbTextMod(line, [], "That value is out of range on this item (Free mode takes any). Nearest:",
+                    [string.Join(" / ", nearest.Mod.Lines)]);
+            if (tag.Length > 0 && own.Find(wanted.Template).Count > 0)
+                return new FbTextMod(line, [], "This item cannot have it as an implicit; Free mode can add it.", []);
+            if (own.Find(wanted.Template).Count == 0 && any.Find(wanted.Template).Count > 0)
+                return new FbTextMod(line, [], "This item cannot have it by the game's rules; Free mode can add it.", []);
+            return Unknown(line, wanted, own);
+        }
+
+        static FbTextMod Unknown(string line, Parsed wanted, Index index)
+        {
+            if (index.Find(wanted.Template) is { Count: > 0 } known)
+                return new FbTextMod(line, [], "That modifier exists, but not with those numbers:", [string.Join(" / ", known[0].Lines)]);
+            if (index.Part(wanted.Template) is { } part)
+                return new FbTextMod(line, [], "It comes only together with other lines:", [string.Join(" / ", part.Lines)]);
+            var near = index.Suggest(wanted.Template).Select(l => WithNumbers(l, wanted.Numbers)).ToList();
+            return new FbTextMod(line, [], near.Count > 0 ? "No such modifier. Did you mean:" : "No such modifier.", near);
+        }
+    }
+
+    /// <summary>A wording with its numbers replaced by the typed ones, when it has as many.</summary>
+    private static string WithNumbers(string line, double[] numbers)
+    {
+        if (numbers.Length == 0 || Numbers().Count(line) != numbers.Length) return line;
+        int n = 0;
+        return Numbers().Replace(line, m =>
+        {
+            double value = numbers[n++];
+            return (m.Value[0] == '+' && value >= 0 ? "+" : "") + value.ToString("0.##", CultureInfo.InvariantCulture);
+        });
+    }
+
+    /// <summary>The modifier at the values the line gives it, in front of what else the line can be; the stats the line
+    /// does not show keep their <paramref name="values"/>.</summary>
+    public static FbTextMod WithEdit(FbTextMod found, string line, FbModInfo mod, IReadOnlyList<int> values,
+        Func<FbModInfo, IReadOnlyList<int>, IReadOnlyList<string>> word)
+    {
+        if (values.Count != mod.Stats.Count) return found;
+        var parts = ModTextLines.Untag(line).Split(" / ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => Parse(p, RangeOf(line))).ToList();
+        var wanted = new Parsed(string.Join('\n', parts.Select(p => p.Template)), [.. parts.SelectMany(p => p.Numbers)]);
+        return Solve(mod, wanted, word, [.. values]) is { } solved
+            ? found with { Candidates = [new FbTextCandidate(FoulbornPool.Edit, mod, solved), .. found.Candidates] }
+            : found;
+    }
+
+    private static int Tier(FbModInfo m) => m.Tier == 0 ? int.MaxValue : m.Tier;
+
+    /// <summary>How far the values are outside the modifier's ranges (0: all inside).</summary>
+    private static double Outside(FbModInfo mod, IReadOnlyList<int> values) =>
+        mod.Stats.Select((s, i) => values[i] < s.Min ? (double)s.Min - values[i] : values[i] > s.Max ? (double)values[i] - s.Max : 0).Sum();
+
+    /// <summary>The stat values at which the modifier reads as <paramref name="wanted"/>, or null when there are none.</summary>
+    /// <param name="from">The values it has now, kept where the text does not show them.</param>
+    public static int[]? Solve(FbModInfo mod, Parsed wanted, Func<FbModInfo, IReadOnlyList<int>, IReadOnlyList<string>> word, int[]? from = null)
+    {
+        Parsed Show(int[] values)
+        {
+            var lines = word(mod, values).Select(l => Parse(l)).ToList();
+            return new Parsed(string.Join('\n', lines.Select(l => l.Template)), [.. lines.SelectMany(l => l.Numbers)]);
+        }
+        int[] top = [.. mod.Stats.Select(s => s.Max)], bottom = [.. mod.Stats.Select(s => s.Min)];
+        int[][] starts = from is null ? [top, bottom] : [from, top, bottom];
+        foreach (int[] start in starts)
+            if (Show(start).Same(wanted)) return start;
+
+        foreach (int[] start in starts)
+        {
+            int[] values = [.. start];
+            for (int i = 0; i < values.Length; i++)
+            {
+                int sign = start[i] < 0 ? -1 : 1, min = mod.Stats[i].Min, max = mod.Stats[i].Max;
+                // Far apart is exact; within the range (or next to it) is for wordings that change past it ("always").
+                (int, int)[] pairs = [(sign * Probe, sign * Probe * 2), (min, max), (start[i], start[i] - sign), (start[i], start[i] + sign)];
+                int nearAt = 0, farAt = 0;
+                Parsed? a = null, b = null;
+                foreach (var (x, y) in pairs)
+                {
+                    if (x == y) continue;
+                    int[] near = [.. values], far = [.. values];
+                    (near[i], far[i]) = (x, y);
+                    (a, b, nearAt, farAt) = (Show(near), Show(far), x, y);
+                    if (a.Template == wanted.Template && b.Template == wanted.Template) break;
+                    (a, b) = (null, null);
+                }
+                if (a is null || b is null || a.Numbers.Length != wanted.Numbers.Length || b.Numbers.Length != wanted.Numbers.Length) continue;
+                for (int n = 0; n < a.Numbers.Length; n++)
+                {
+                    double slope = (b.Numbers[n] - a.Numbers[n]) / ((double)farAt - nearAt);
+                    if (slope == 0) continue;
+                    double raw = nearAt + (wanted.Numbers[n] - a.Numbers[n]) / slope;
+                    if (!(Math.Abs(raw) < int.MaxValue / 4)) return null;
+                    values[i] = (int)Math.Round(raw, MidpointRounding.AwayFromZero);
+                    break;
+                }
+            }
+            // Several values may read alike (rounded ones): one in the range when there is one.
+            int[] inside = [.. values.Select((v, i) => v == start[i] ? v : Math.Clamp(v, mod.Stats[i].Min, mod.Stats[i].Max))];
+            if (Show(inside).Same(wanted)) return inside;
+            if (Show(values).Same(wanted)) return values;
+        }
+        return null;
+    }
+
+    /// <summary>Splits a text into template and numbers. A range "(10-20)" counts as the number <paramref name="roll"/>
+    /// (0 to 1) of the way up it.</summary>
+    public static Parsed Parse(string text, double roll = 0.5)
+    {
+        var numbers = new List<double>();
+        string flat = Spaces().Replace(text.Trim().Replace('–', '-').Replace('−', '-'), " ");
+        string template = Numbers().Replace(flat, m =>
+        {
+            if (!m.Groups["low"].Success)
+            {
+                numbers.Add(Number(m.Value));
+                return "#";
+            }
+            string lowText = m.Groups["low"].Value, highText = m.Groups["high"].Value;
+            double low = Number(lowText), high = Number(highText);
+            int digits = Math.Max(Digits(lowText), Digits(highText));
+            double value = Math.Round(low + (high - low) * roll, digits, MidpointRounding.AwayFromZero);
+            numbers.Add(m.Value[0] == '-' ? -value : value);
+            return "#";
+        });
+        return new Parsed(template.ToLowerInvariant(), [.. numbers]);
+    }
+
+    private static int Digits(string number)
+    {
+        int dot = number.IndexOf('.');
+        return dot < 0 ? 0 : Math.Min(6, number.Length - dot - 1);
+    }
+
+    private static double Number(string text) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ? value : 0;
+
+    /// <summary>Path of Building's {range:0.5}: where in its ranges the line is rolled.</summary>
+    private static double RangeOf(string line) =>
+        RangeTag().Match(line) is { Success: true } m ? Math.Clamp(Number(m.Groups[1].Value), 0, 1) : 0.5;
+
+    /// <summary>How alike two words are: 1 the same, less for one typed short or misspelt, 0 for different ones.</summary>
+    private static double Likeness(string asked, string word)
+    {
+        if (asked == word) return 1;
+        if (asked.Length < 3 || word.Length < 3) return 0;
+        if (word.StartsWith(asked, StringComparison.Ordinal) || asked.StartsWith(word, StringComparison.Ordinal)) return 0.8;
+        int allowed = Math.Max(asked.Length, word.Length) >= 7 ? 2 : 1;
+        if (Math.Abs(asked.Length - word.Length) > allowed) return 0;
+        return Distance(asked, word) <= allowed ? 0.7 : 0;
+    }
+
+    private static int Distance(string a, string b)
+    {
+        int[] before = [.. Enumerable.Range(0, b.Length + 1)], row = new int[b.Length + 1];
+        for (int i = 1; i <= a.Length; i++)
+        {
+            row[0] = i;
+            for (int j = 1; j <= b.Length; j++)
+                row[j] = Math.Min(Math.Min(row[j - 1], before[j]) + 1, before[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+            (before, row) = (row, before);
+        }
+        return before[b.Length];
+    }
+
+    [GeneratedRegex(@"[+-]?\((?<low>-?\d+(?:\.\d+)?)\s*-\s*(?<high>-?\d+(?:\.\d+)?)\)|(?<![\w.])[+-]?\d+(?:\.\d+)?")]
+    private static partial Regex Numbers();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
+    [GeneratedRegex(@"\{range:([0-9.]+)\}")]
+    private static partial Regex RangeTag();
+}

@@ -62,6 +62,8 @@ public sealed class FoulbornServer : IDisposable
             await session.SendAsync(channel, HeldItem(session.ConnectionId, request), cancellationToken: ct)));
         _subscriptions.Add(_bridge.On<FbModLookupRequest>(channel, async (session, request, ct) =>
             await session.SendAsync(channel, ModLookup(session.ConnectionId, request), cancellationToken: ct)));
+        _subscriptions.Add(_bridge.On<FbModTextRequest>(channel, async (session, request, ct) =>
+            await session.SendAsync(channel, ModText(session.ConnectionId, request), cancellationToken: ct)));
         _subscriptions.Add(_bridge.On<FbBuildRequest>(channel, async (session, request, ct) =>
             await session.SendAsync(channel, await BuildAsync(session.ConnectionId, request, ct), cancellationToken: ct)));
     }
@@ -239,6 +241,34 @@ public sealed class FoulbornServer : IDisposable
             }
             return new FbModLookupResponse(request.RequestId, found, missing, null);
         }, ex => new FbModLookupResponse(request.RequestId, [], [], ex.Message));
+
+    /// <summary>Reads modifiers typed or pasted as the item words them (<see cref="ModTextMatcher"/>).</summary>
+    public FbModTextResponse ModText(string connectionId, FbModTextRequest request) =>
+        Guard(() =>
+        {
+            FbModTextResponse Refused(string message) => new(request.RequestId, [], message);
+            if (Catalog(connectionId, Handler.FbModText, out string? error) is not { } catalog)
+                return Refused(error ?? "The game data is not loaded.");
+            if (request.Free && !_allowFree) return Refused(FreeModeOff);
+            var lines = (request.Lines ?? []).Where(l => l is { Length: > 0 and <= ModTextLines.MaxLength }).Take(FoulbornProtocol.MaxTextLines).ToList();
+            string unique = request.Unique ?? "", baseId = request.BaseId ?? "";
+            int itemLevel = Math.Clamp(request.ItemLevel, 1, 100);
+            IReadOnlyList<FbModInfo> Pool(string pool) => catalog.Pool(pool, baseId, unique, itemLevel, out _) ?? [];
+            string[][] groups = unique.Length > 0
+                ? [[FoulbornPool.Mutated], [FoulbornPool.Affix], [FoulbornPool.UniqueImplicit], [FoulbornPool.Corrupted]]
+                : [[FoulbornPool.Affix, FoulbornPool.Essence], [FoulbornPool.Eldritch], [FoulbornPool.UniqueImplicit], [FoulbornPool.Corrupted]];
+            var scope = new ModTextMatcher.Scope([.. groups.Select(g => g.Select(p => (p, Pool(p))).ToList())],
+                Pool(FoulbornPool.AnyExplicit), catalog.Word, request.Free);
+            var found = ModTextMatcher.Match(lines, scope);
+            if (request.Edit is { Values: not null } edit && lines.Count == 1 && catalog.AnyMod(edit.Id) is { } edited)
+            {
+                // The edited modifier's lines may have been read as several modifiers: it is still one.
+                FbTextMod read = found.Count == 1 ? found[0]
+                    : new FbTextMod(ModTextLines.Untag(lines[0]), [], "Those are several modifiers: edit one at a time.", []);
+                found = [ModTextMatcher.WithEdit(read, lines[0], edited, edit.Values, catalog.Word)];
+            }
+            return new FbModTextResponse(request.RequestId, found, null);
+        }, ex => new FbModTextResponse(request.RequestId, [], ex.Message));
 
     /// <summary>Checks the spec against the game data and the rules (<see cref="FoulbornRules"/>), then builds it.</summary>
     public async Task<FbBuildResponse> BuildAsync(string connectionId, FbBuildRequest request, CancellationToken cancellationToken)
