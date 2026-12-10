@@ -8,16 +8,38 @@ public static class RollChoices
 {
     /// <summary>The first pool holding <paramref name="modId"/>, or null when the modifier is fixed.</summary>
     public static IReadOnlyList<string>? PoolOf(string modId, IEnumerable<IReadOnlyList<string>> pools) =>
-        pools.FirstOrDefault(pool => pool.Contains(modId, StringComparer.Ordinal));
+        pools.FirstOrDefault(pool => pool.Any(id => ModOf(id) == modId));
 
     /// <summary>
     /// The value a variant mod is pinned to: only when every variant using that mod gives the same value. A mod several
-    /// variants share with different values (Thread of Hope's ring sizes 1-4) keeps its range, so the value is chosen.
+    /// variants share with different values (Thread of Hope's ring sizes 1-4) is not pinned: <see cref="VariantIds"/> gives
+    /// it an option per value.
     /// </summary>
     public static IReadOnlyDictionary<string, int> FixedValues(IEnumerable<(string ModId, int? Value)> variants) =>
         variants.GroupBy(v => v.ModId, StringComparer.Ordinal)
             .Where(g => g.All(v => v.Value is not null) && g.Select(v => v.Value).Distinct().Count() == 1)
             .ToDictionary(g => g.Key, g => g.First().Value!.Value, StringComparer.Ordinal);
+
+    /// <summary>
+    /// The option ids of a jewel's variants, in order: the Mods Id, or "Mods Id=value" for a mod several variants share
+    /// with different values (Thread of Hope's Small, Medium, Large and Very Large rings), so each is its own option.
+    /// </summary>
+    public static IReadOnlyList<string> VariantIds(IReadOnlyList<(string ModId, int? Value)> variants)
+    {
+        var shared = variants.Where(v => v.Value is not null).GroupBy(v => v.ModId, StringComparer.Ordinal)
+            .Where(g => g.Select(v => v.Value).Distinct().Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+        return [.. variants.Select(v => v.Value is int value && shared.Contains(v.ModId)
+            ? v.ModId + "=" + value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : v.ModId).Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>The Mods Id of an option id: the part before a <see cref="VariantIds"/> value.</summary>
+    public static string ModOf(string id) => id.IndexOf('=') is var at and > 0 ? id[..at] : id;
+
+    /// <summary>The value in a <see cref="VariantIds"/> option id, or null when it has none.</summary>
+    public static int? ValueOf(string id) =>
+        id.IndexOf('=') is var at and > 0 && int.TryParse(id.AsSpan(at + 1), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out int value) ? value : null;
 
     /// <summary>The option id of a Forbidden Flame or Flesh notable: the same modifier, its value the notable's graph id.</summary>
     public static string NotableId(int graph) => "#" + graph.ToString(System.Globalization.CultureInfo.InvariantCulture);

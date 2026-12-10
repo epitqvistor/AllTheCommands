@@ -699,7 +699,7 @@ public sealed class CommandDetailView : IDisposable
             row.Row.Visible = true;
             row.Chosen = -1;
             if (mod.Options is { } options)
-                row.Chosen = Math.Max(0, options.ToList().FindIndex(o => o.Id == mod.Id));
+                row.Chosen = Math.Max(0, options.ToList().FindIndex(o => RollChoices.ModOf(o.Id) == mod.Id));
             ShowRow(i);
         }
     }

@@ -88,7 +88,7 @@ public sealed record RollValue(string Stat, int Min, int Max, int Value);
 public sealed record RollMod(string Id, string Section, IReadOnlyList<string> Lines, IReadOnlyList<RollValue> Values,
     IReadOnlyList<RollChoice>? Options = null);
 
-/// <summary>One affix a roll row can have: its Mods Id, wording and value ranges.</summary>
+/// <summary>One affix a roll row can have: its option id (RollChoices; mostly the Mods Id), wording and value ranges.</summary>
 public sealed record RollChoice(string Id, IReadOnlyList<string> Lines, IReadOnlyList<RollValue> Values);
 
 /// <summary>S→C: the unique's modifiers in item order, or why there are none.</summary>
