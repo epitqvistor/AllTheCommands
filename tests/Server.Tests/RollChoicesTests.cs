@@ -28,12 +28,22 @@ public sealed class RollChoicesTests
         Assert.NotNull(RollChoices.Validate(["mod"], ["#13"], [["#11", "#12"]]));
     }
 
+    [Theory]
+    [InlineData(AllTheCommandsProtocol.KeystoneKind)]
+    [InlineData(AllTheCommandsProtocol.ClusterThemeKind)]
+    [InlineData(AllTheCommandsProtocol.ClusterNotableKind)]
+    [InlineData(AllTheCommandsProtocol.ClusterAffixKind)]
+    [InlineData(AllTheCommandsProtocol.UniqueJewelKind)]
+    [InlineData(AllTheCommandsProtocol.RadiusJewelKind)]
+    [InlineData(AllTheCommandsProtocol.TimelessKind)]
+    [InlineData(AllTheCommandsProtocol.TimelessConquerorKind)]
+    public void Jewel_lists_are_shown_whole(string kind) =>
+        // The longest, the cluster notables, has about 300.
+        Assert.True(AllTheCommandsProtocol.MaxValues(kind) >= 301);
+
     [Fact]
-    public void Unique_jewels_are_listed_whole()
-    {
-        Assert.Equal(AllTheCommandsProtocol.MaxJewelValuesPerRequest, AllTheCommandsProtocol.MaxValues("unique_jewel"));
+    public void Other_lists_are_cut() =>
         Assert.Equal(AllTheCommandsProtocol.MaxValuesPerRequest, AllTheCommandsProtocol.MaxValues("item"));
-    }
 
     [Fact]
     public void Null_or_same_choice_keeps_the_rolled_mod() =>

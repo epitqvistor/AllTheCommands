@@ -437,7 +437,7 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
 
     /// <summary>The modifier's lines at these values; one the stat descriptions cannot word (free mode lists those too)
     /// is shown as its id and values instead of failing the preview and the build.</summary>
-    static IReadOnlyList<string> ValueLines(ModCatalog.Mod mod, IReadOnlyList<int> values)
+    internal static IReadOnlyList<string> ValueLines(ModCatalog.Mod mod, IReadOnlyList<int> values)
     {
         try { return ModWording.Lines([.. mod.Stats.Select(s => s.Name)], values, Describe); }
         catch (Exception) { return [$"{mod.Id}: {string.Join(", ", values)}"]; }

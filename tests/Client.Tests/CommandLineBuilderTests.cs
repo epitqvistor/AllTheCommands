@@ -20,17 +20,25 @@ public sealed class CommandLineBuilderTests
         CommandCatalog.Describe(new CommandInfo("cluster_jewel", "/cluster_jewel <small|medium|large> [passives] [sockets] [theme] [mod ...]", []));
 
     [Theory]
-    [InlineData("large", "", "", "", "", "large")]
-    [InlineData("large", "", "", "fire_damage", "", "large 8 2 fire_damage")]
-    [InlineData("medium", "", "", "", "AfflictionNotableA AfflictionNotableB", "medium 4 1 AfflictionNotableA AfflictionNotableB")]
-    [InlineData("small", "5", "", "life", "", "small 5 0 life")]
-    [InlineData("large", "10", "", "", "", "large 10")]
-    public void Cluster_jewel_fills_the_counts_a_later_argument_needs(string size, string passives, string sockets, string theme, string mods, string expected)
+    [InlineData("large", "", "", "", "", "", "large")]
+    [InlineData("large", "", "", "fire_damage", "", "", "large 8 2 fire_damage")]
+    [InlineData("medium", "", "", "", "AfflictionNotableA AfflictionNotableB", "", "medium 4 1 AfflictionNotableA AfflictionNotableB")]
+    [InlineData("small", "5", "", "life", "", "", "small 5 0 life")]
+    [InlineData("large", "10", "", "", "", "", "large 10")]
+    [InlineData("small", "", "", "", "", "SmallA SmallB", "small 3 0 SmallA SmallB")]
+    [InlineData("large", "", "", "", "NotableA", "SmallA", "large 8 2 NotableA SmallA")]
+    public void Cluster_jewel_fills_the_counts_a_later_argument_needs(string size, string passives, string sockets, string theme, string mods, string affixes, string expected)
     {
-        var (arguments, error) = CommandLineBuilder.Build(Cluster(), [size, passives, sockets, theme, mods]);
+        var (arguments, error) = CommandLineBuilder.Build(Cluster(), [size, passives, sockets, theme, mods, affixes]);
         Assert.Null(error);
         Assert.Equal(expected, arguments);
     }
+
+    [Theory]
+    [InlineData("Added Small Passive Skills also grant: +14 to Strength", "+14 to Strength")]
+    [InlineData("Added Small Passive Skills have 35% increased Effect", "Added Small Passive Skills have 35% increased Effect")]
+    public void Cluster_affix_row_shows_what_the_passives_grant(string detail, string expected) =>
+        Assert.Equal(expected, CommandDetailView.SuggestionText(new ValueOption("Id", detail), AllTheCommandsProtocol.ClusterAffixKind));
 
     [Fact]
     public void Item_keeps_the_order_the_command_parses()

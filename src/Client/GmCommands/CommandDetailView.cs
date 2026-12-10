@@ -13,7 +13,7 @@ namespace DualMod.AllTheCommands.Client.GmCommands;
 /// </summary>
 public sealed class CommandDetailView : IDisposable
 {
-    public const int SlotCount = 5;
+    public const int SlotCount = 6;
     private const int DescriptionLines = 3;
     private const int WarningLines = 5;
     // Widths of the labels in GmCommandsTab.ui, in .ui units: every text set at runtime is fitted to them (TextFit).
@@ -564,7 +564,7 @@ public sealed class CommandDetailView : IDisposable
         return space < 0 ? text : text[(space + 1)..];
     }
 
-    private static string SuggestionText(ValueOption option, string kind)
+    public static string SuggestionText(ValueOption option, string kind)
     {
         // Cluster themes and notables are sent as tokens (fire_damage, AfflictionNotable...): the row shows the name.
         // A theme's detail is "Fire Damage (large, medium)", a timeless jewel's "Lethal Pride (Karui, seed ...)": the row
@@ -573,6 +573,9 @@ public sealed class CommandDetailView : IDisposable
             return option.Detail.IndexOf(" (", StringComparison.Ordinal) is int paren and > 0 ? option.Detail[..paren] : option.Detail;
         if (option.Detail.Length > 0 && kind == AllTheCommandsProtocol.ClusterNotableKind)
             return option.Detail;
+        // "Added Small Passive Skills also grant: +14 to Strength": the row shows what they grant, the tooltip all of it.
+        if (option.Detail.Length > 0 && kind == AllTheCommandsProtocol.ClusterAffixKind)
+            return option.Detail.Replace("Added Small Passive Skills also grant: ", "", StringComparison.Ordinal);
         if (!option.Value.Contains('/')) return option.Value;
         if (option.Detail.Length > 0) return option.Detail;
         return option.Value[(option.Value.LastIndexOf('/') + 1)..];
