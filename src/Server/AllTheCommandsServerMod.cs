@@ -116,7 +116,8 @@ public sealed class AllTheCommandsServerMod : IDisposable
             .Select(v => (Value: v, Rank: Rank(v, query)))
             .Where(x => x.Rank >= 0)
             .OrderBy(x => x.Rank)
-            .ThenBy(x => x.Value.Value, StringComparer.OrdinalIgnoreCase)
+            // The notables' rows show their names, which their ids can differ from.
+            .ThenBy(x => kind == AllTheCommandsProtocol.ClusterNotableKind ? x.Value.Detail : x.Value.Value, StringComparer.OrdinalIgnoreCase)
             .ToList();
         return new ValuesResponse(request.RequestId, kind, query,
             [.. ranked.Take(limit).Select(x => x.Value)], ranked.Count);

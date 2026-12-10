@@ -185,7 +185,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         /// Kinds the Gateway's CompletionValues does not know, built here from its public catalogs for the GM commands
         /// that take them: Impossible Escape's keystones (ImpossibleEscapeCatalogue, matched by name), cluster jewel
         /// themes (ClusterJewels.Themes; /cluster_jewel takes the name with underscores) and cluster notables (the
-        /// AfflictionNotable* Mods, by Id).
+        /// AfflictionNotable* Mods, by Id) and the affixes of its small passives.
         /// </summary>
         private static IEnumerable<(string Value, string Detail)>? ModValues(string kind) => kind switch
         {
@@ -200,6 +200,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
                 .Select(g => (g.Key.Replace(' ', '_').ToLowerInvariant(),
                     $"{g.Key} ({string.Join(", ", g.Select(t => t.Size).Distinct().Order().Select(SizeName))})")),
             AllTheCommandsProtocol.ClusterNotableKind => ClusterNotables(),
+            AllTheCommandsProtocol.ClusterAffixKind => ClusterAffixes(),
             // /unique_jewel and /radius_jewel take the whole name, spaces and all, as their only argument.
             AllTheCommandsProtocol.UniqueJewelKind => UniqueJewelCatalogue.Global.Concat(UniqueJewelCatalogue.Special)
                 .GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
@@ -217,16 +218,29 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
 
         /// <summary>
         /// The cluster notables: AfflictionNotable* Mods, sent by Id. Their Mods.dat name is just "Notable", so the
-        /// shown name is the passive the mod grants: its stat (local_affliction_notable_prodigious_defence) matched to a
-        /// PassiveSkills name by letters alone, or the stat's words when no passive matches.
+        /// shown name is that of the passive its stat grants (PassiveTreeExpansionSpecialSkills; the stat's own words are
+        /// often an old name: local_affliction_notable_grounded_commander is Introspection), or the stat's words when the
+        /// table has none. Two that grant a passive of the same name show the words too.
         /// </summary>
         private static IEnumerable<(string Value, string Detail)> ClusterNotables()
         {
+            var list = ClusterNotableNames().ToList();
+            var twice = list.GroupBy(n => n.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1)
+                .Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return list.Select(n => (n.Id, twice.Contains(n.Name) && !n.Words.Equals(n.Name, StringComparison.OrdinalIgnoreCase)
+                ? $"{n.Name} ({n.Words})" : n.Name));
+        }
+
+        private static IEnumerable<(string Id, string Name, string Words)> ClusterNotableNames()
+        {
             var passiveNames = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (GameServer.Core.ClientTables.TableOrNull("PassiveSkills") is { } passives)
-                foreach (var row in passives)
-                    if (row.Text("Name") is { Length: > 0 } name)
-                        passiveNames.TryAdd(Letters(name), name);
+            if (GameServer.Core.ClientTables.TableOrNull("PassiveTreeExpansionSpecialSkills") is { } special
+                && GameServer.Core.ClientTables.TableOrNull("PassiveSkills") is { } passives
+                && GameServer.Core.ClientTables.TableOrNull("Stats") is { } statRows)
+                foreach (var row in special)
+                    if (statRows.Row(row.Int("StatsKey"))?.Text("Id") is { Length: > 0 } statId
+                        && passives.Row(row.Int("PassiveSkillsKey"))?.Text("Name") is { Length: > 0 } passive)
+                        passiveNames.TryAdd(statId, passive);
 
             foreach (var mod in Program.Items.Mods.All
                 .Where(m => m.Id.StartsWith("AfflictionNotable", StringComparison.Ordinal))
@@ -235,11 +249,23 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
                 const string Prefix = "local_affliction_notable_";
                 string stat = mod.Stats.Select(s => s.Name).FirstOrDefault(n => n.StartsWith(Prefix, StringComparison.Ordinal)) ?? "";
                 string words = stat.Length > Prefix.Length ? stat[Prefix.Length..] : mod.Id["AfflictionNotable".Length..];
-                string name = passiveNames.GetValueOrDefault(Letters(words))
-                    ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(words.Replace('_', ' '));
-                yield return (mod.Id, name);
+                words = System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(words.Replace('_', ' ').Trim());
+                yield return (mod.Id, passiveNames.GetValueOrDefault(stat) ?? words, words);
             }
         }
+
+        /// <summary>
+        /// The affixes of a cluster jewel's small passives ("Added Small Passive Skills also grant: ...", "... have 35%
+        /// increased Effect"): the prefixes and suffixes with such a stat, sent by Id and shown at the highest values,
+        /// which /cluster_jewel gives them. Tiers of different jewel sizes that read the same are listed once.
+        /// </summary>
+        private static IEnumerable<(string Value, string Detail)> ClusterAffixes() =>
+            Program.Items.Mods.All
+                .Where(m => m.GenerationType is 1 or 2
+                    && m.Stats.Any(s => s.Name.StartsWith("local_affliction_jewel_small_nodes_", StringComparison.Ordinal)))
+                .Select(m => (m.Id, string.Join(" / ", FoulbornGameCatalog.ValueLines(m, m.MaxValues()))))
+                .GroupBy(a => a.Item2.Length > 0 ? a.Item2 : a.Id, StringComparer.Ordinal)
+                .Select(g => g.First());
 
         /// <summary>
         /// Unique jewels the Gateway's UniqueJewelCatalogue leaves out but UniqueCatalog makes: the encounter jewels
@@ -263,8 +289,6 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
                 yield return (definition.Name, definition.Corrupted ? $"{baseName}, corrupted" : baseName);
             }
         }
-
-        private static string Letters(string text) => new([.. text.Where(char.IsLetter).Select(char.ToLowerInvariant)]);
 
         /// <summary>A timeless jewel's argument: the first word of its name ("Lethal"), which /timeless finds by
         /// containment; the whole name when another jewel shares that word.</summary>

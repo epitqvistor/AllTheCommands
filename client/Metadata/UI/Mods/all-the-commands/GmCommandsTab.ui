@@ -462,6 +462,53 @@ begin Frame
 			end
 		end
 
+		begin Frame
+			id = param_row_5;
+			location = 18, 492;
+			size = 440, 54;
+
+			begin Label
+				id = param_label_5;
+				location = 0, 0;
+				size = 200, 20;
+				auto_size = false;
+				text_align = MiddleLeft;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 186, 160, 116 );
+				text = "Parameter";
+			end
+
+			begin Label
+				id = param_hint_5;
+				location = 200, 0;
+				size = 240, 20;
+				auto_size = false;
+				text_align = MiddleRight;
+				font = Fonts.SmallNormal;
+				foreground_colour = rgb( 112, 104, 92 );
+				text = "";
+			end
+
+			begin TextBox
+				id = param_input_5;
+				location = 0, 22;
+				size = 440, 32;
+				font = Fonts[ "TextBox" ].Normal;
+				caret_colour = Colours.White;
+				foreground_colour = rgb( 236, 230, 218 );
+				background_colour = argb( 236, 6, 6, 8 );
+				pixel_border_colour = rgb( 92, 76, 56 );
+				text = "";
+			end
+
+			begin Frame
+				id = param_choice_host_5;
+				location = 0, 22;
+				size = 440, 32;
+				visible = false;
+			end
+		end
+
 		begin Label
 			id = rolls_caption;
 			location = 18, 282;

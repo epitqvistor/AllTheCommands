@@ -3,7 +3,7 @@
   "name": "All The Commands",
   "description": "An in-game window that runs the chat commands (GM Commands, the server's own and other mods') from organised, searchable panels, and an Item Creator for Foulborn uniques and base items.",
   "author": "epitqvistor",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "compatibleClientVersions": [
     "0.7.3-beta"
   ],

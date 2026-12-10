@@ -17,6 +17,7 @@ public static class AllTheCommandsProtocol
     public const string KeystoneKind = "keystone";
     public const string ClusterThemeKind = "cluster_theme";
     public const string ClusterNotableKind = "cluster_notable";
+    public const string ClusterAffixKind = "cluster_affix";
     public const string TimelessKind = "timeless";
     public const string UniqueJewelKind = "unique_jewel";
     public const string RadiusJewelKind = "radius_jewel";
@@ -38,12 +39,17 @@ public static class AllTheCommandsProtocol
     /// <summary>Most completion values returned for one <see cref="ValuesRequest"/>.</summary>
     public const int MaxValuesPerRequest = 40;
 
-    /// <summary>The same for unique jewels: the whole list, so none is hidden until it is searched for.</summary>
-    public const int MaxJewelValuesPerRequest = 250;
+    /// <summary>The same for the jewel lists: the whole list (there are about 300 cluster notables), so nothing is
+    /// hidden until it is searched for.</summary>
+    public const int MaxJewelValuesPerRequest = 500;
 
     /// <summary>Most completion values returned for one request of <paramref name="kind"/>.</summary>
-    public static int MaxValues(string kind) =>
-        kind.Equals(UniqueJewelKind, StringComparison.OrdinalIgnoreCase) ? MaxJewelValuesPerRequest : MaxValuesPerRequest;
+    public static int MaxValues(string kind) => kind.ToLowerInvariant() switch
+    {
+        KeystoneKind or ClusterThemeKind or ClusterNotableKind or ClusterAffixKind or UniqueJewelKind or RadiusJewelKind
+            or TimelessKind or TimelessConquerorKind => MaxJewelValuesPerRequest,
+        _ => MaxValuesPerRequest,
+    };
 }
 
 /// <summary>One chat command as the server registered it.</summary>

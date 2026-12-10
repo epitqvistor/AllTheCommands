@@ -334,12 +334,13 @@ public static class CommandCatalog
             Params =
             [
                 ParamSpec.RequiredChoice("Size", "small", "medium", "large"),
-                ParamSpec.Number("Passives", optional: true, min: 1, max: 12, hint: "default 3/4/8"),
-                ParamSpec.Number("Sockets", optional: true, min: 0, max: 2, hint: "default 0/1/2"),
-                ParamSpec.Lookup("Theme", AllTheCommandsProtocol.ClusterThemeKind, optional: true, hint: "empty: random"),
-                ParamSpec.Lookup("Notables", AllTheCommandsProtocol.ClusterNotableKind, optional: true, hint: "type, several ok") with { Multiple = true },
+                ParamSpec.Number("Passives", optional: true, min: 1, max: 12, hint: "default 3/4/8") with { MaxLength = 4 },
+                ParamSpec.Number("Sockets", optional: true, min: 0, max: 2, hint: "default 0/1/2") with { MaxLength = 4 },
+                ParamSpec.Lookup("Theme", AllTheCommandsProtocol.ClusterThemeKind, optional: true, hint: "empty: random") with { MaxLength = 60 },
+                ParamSpec.Lookup("Notables", AllTheCommandsProtocol.ClusterNotableKind, optional: true, hint: "type, several ok") with { Multiple = true, MaxLength = 470 },
+                ParamSpec.Lookup("Passive affixes", AllTheCommandsProtocol.ClusterAffixKind, optional: true, hint: "type, several ok") with { Multiple = true, MaxLength = 470 },
             ],
-            // The arguments are positional: a theme or notable only counts after a passive and socket count, so the
+            // The arguments are positional: a theme, notable or affix only counts after a passive and socket count, so the
             // size's defaults (the command's own: 3/4/8 passives, 0/1/2 sockets) stand in for empty ones.
             FillDefaults = ClusterJewelDefaults,
         },
@@ -635,14 +636,14 @@ public static class CommandCatalog
     /// <summary>The command names this catalog describes by hand.</summary>
     public static IReadOnlyCollection<string> DescribedNames => Meta.Keys;
 
-    /// <summary>/cluster_jewel's values (size, passives, sockets, theme, notables) with the size's default passive and
+    /// <summary>/cluster_jewel's values (size, passives, sockets, theme, notables, passive affixes) with the size's default passive and
     /// socket counts put in where a later argument needs them.</summary>
     internal static IReadOnlyList<string> ClusterJewelDefaults(IReadOnlyList<string> values)
     {
-        if (values.Count != 5) return values;
+        if (values.Count != 6) return values;
         var filled = values.ToArray();
         int size = values[0] switch { "small" => 0, "medium" => 1, _ => 2 };
-        if (filled[2].Length == 0 && (filled[3].Length > 0 || filled[4].Length > 0))
+        if (filled[2].Length == 0 && (filled[3].Length > 0 || filled[4].Length > 0 || filled[5].Length > 0))
             filled[2] = size.ToString(CultureInfo.InvariantCulture);
         if (filled[1].Length == 0 && filled[2].Length > 0)
             filled[1] = (size switch { 0 => 3, 1 => 4, _ => 8 }).ToString(CultureInfo.InvariantCulture);
