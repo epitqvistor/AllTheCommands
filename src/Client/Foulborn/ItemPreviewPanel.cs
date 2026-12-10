@@ -14,7 +14,7 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 /// </summary>
 public sealed class ItemPreviewPanel : IDisposable
 {
-    private const float ListWidth = 480f;
+    private static float ListWidth => WindowLayout.Current.PreviewList;
     private static readonly string[] Rarities = ["Rare", "Magic", "Normal"];
     // Free mode also makes a base unique; the rules refuse that, so "Unique" is offered only there.
     private static readonly string[] FreeRarities = [.. Rarities, "Unique"];
@@ -30,8 +30,31 @@ public sealed class ItemPreviewPanel : IDisposable
     private readonly IComboBox _rarity;
     private readonly IUiControl? _rarityHost;
     private readonly List<IDisposable> _tooltips = [];
+    private const int ListRows = 15;
+    private const string CustomHint = "Type a modifier, e.g. +90 to maximum Life";
+    private const string CustomOff = "Turn Free on to type and change modifiers";
+    /// <summary>The box and its buttons: only in free mode.</summary>
+    private readonly List<IUiControl> _customControls = [];
+    private bool? _customShown;
+    private readonly ITextBox _customBox;
+    private readonly ILabel? _customCaption;
+    /// <summary>The typed modifiers that were not added, above the item until the next ones: a row, and the text
+    /// clicking it puts in the box.</summary>
+    private readonly List<(ListRow Row, string? Text)> _notes = [];
+    /// <summary>The item's rows, each with the spec's modifier it is of (-1 for none).</summary>
+    private IReadOnlyList<(ListRow Row, int Mod)> _body = [];
+    private readonly ILabel? _customAddCaption;
+    /// <summary>The box holds a modifier of the item, to change it; <c>_editSeen</c> once its text has shown there.</summary>
+    private bool _editing, _editSeen;
     private FbItemPreview? _preview;
 
+    /// <summary>The player typed a modifier (Add or Enter).</summary>
+    public event Action<string>? CustomTyped;
+    public event Action? CustomPasteClicked;
+    /// <summary>The player clicked a modifier of the item: its index in the spec shown, and its text.</summary>
+    public event Action<int, string>? ModClicked;
+    /// <summary>The player emptied the box while it held a modifier of the item.</summary>
+    public event Action? EditEmptied;
     public event Action? GenerateClicked;
     public event Action? RefreshClicked;
     public event Action? ResetClicked;
@@ -69,7 +92,7 @@ public sealed class ItemPreviewPanel : IDisposable
         _quality = new PolledTextBox(layout.Require<ITextBox>("quality_box"), 2, delay: 0.8f);
         _itemLevel.Settled += _ => ApplyProperties();
         _quality.Settled += _ => ApplyProperties();
-        _rarity = UiBits.Combo(context.Game.Ui, layout.Require<IUiControl>("rarity_host"), "atc_fb_rarity_combo", 230f, 30f, Rarities);
+        _rarity = UiBits.Combo(context.Game.Ui, layout.Require<IUiControl>("rarity_host"), "atc_fb_rarity_combo", WindowLayout.Current.PreviewHalf, 36f, Rarities);
         _rarity.SelectionChanged += _ =>
         {
             if (!_refillingRarity) RarityChanged?.Invoke((_rarity.SelectedText ?? "Rare").ToLowerInvariant());
@@ -95,7 +118,28 @@ public sealed class ItemPreviewPanel : IDisposable
         if (layout.Find<IUiControl>("preview_header") is { } header)
             _tooltips.Add(PanelTooltip.Attach(header, () => _preview is null ? null : WholeTooltip(_preview)));
 
-        _list = new ScrollingList(context, layout.Require<IUiControl>("preview_list_host"), "atc_fb_prev", ListWidth, 10 * Theme.RowHeight, small: true);
+        _customBox = layout.Require<ITextBox>("custom_box");
+        _list = new ScrollingList(context, layout.Require<IUiControl>("preview_list_host"), "atc_fb_prev", ListWidth, ListRows * Theme.RowHeight);
+        _list.RowSelected += i =>
+        {
+            if (i >= 0 && i < _notes.Count)
+            {
+                if (_notes[i].Text is { } text) TextBoxText.Write(_customBox, text);
+                return;
+            }
+            int row = i - _notes.Count;
+            if (_preview is { } shown && row >= 0 && row < _body.Count && _body[row].Mod is >= 0 and var mod)
+                ModClicked?.Invoke(mod, string.Join(" / ", shown.Implicits.Concat(shown.Explicits).Where(l => l.Mod == mod).Select(l => l.Text)));
+        };
+        _customCaption = layout.Find<ILabel>("custom_caption");
+        foreach (string id in new[] { "custom_box", "custom_box_edge", "custom_add_button", "custom_paste_button" })
+            if (layout.Find<IUiControl>(id) is { } control) _customControls.Add(control);
+        _customAddCaption = UiBits.CaptionOf(layout, "custom_add_button");
+        _customBox.MaxLength = ModTextLines.MaxLength;
+        void Typed() => CustomTyped?.Invoke(TextBoxText.Read(_customBox).Trim());
+        _customBox.Submitted += _ => Typed();
+        On("custom_add_button", Typed);
+        On("custom_paste_button", () => CustomPasteClicked?.Invoke());
         Clear("Choose a unique or a base to begin.");
     }
 
@@ -119,6 +163,12 @@ public sealed class ItemPreviewPanel : IDisposable
         if (_corruptCaption is not null) _corruptCaption.Text = draft.Corrupted ? "Corrupted: yes" : "Corrupted: no";
         // Vestigial and Foulborn by hand exist only in free mode.
         _free = draft.Free;
+        if (_customShown != draft.Free)
+        {
+            _customShown = draft.Free;
+            foreach (IUiControl control in _customControls) control.Visible = draft.Free;
+            Caption("", Theme.TextMuted);
+        }
         if (_vestigialButton is not null) _vestigialButton.Visible = draft.Free;
         if (_foulbornButton is not null) _foulbornButton.Visible = draft.Free;
         if (_vestigialCaption is not null)
@@ -138,22 +188,77 @@ public sealed class ItemPreviewPanel : IDisposable
         }
     }
 
+    /// <summary>What became of the typed modifiers: a line over the box, and over the item each one not added, with why
+    /// and what may have been meant (clicking that puts it in the box).</summary>
+    public void CustomResult(string text, string colour, IReadOnlyList<FbTextMod> problems)
+    {
+        Caption(text, colour);
+        _notes.Clear();
+        foreach (FbTextMod p in problems)
+        {
+            foreach (string part in TextFit.Wrap($"{p.Line}: {p.Problem}", _list.RowChars))
+                _notes.Add((new ListRow(part, Theme.Error, Selectable: false), null));
+            foreach (string s in p.Suggestions)
+                _notes.Add((new ListRow("> " + s, Theme.Gold,
+                    Tooltip: () => TooltipContent.FromLines("Click to put it in the box", [new TooltipLine(s, Theme.Text)])), s));
+        }
+        if (_notes.Count > 0) _notes.Add((new ListRow(new string('-', Math.Min(44, _list.RowChars)), Theme.TextFaint, Selectable: false), null));
+        Render();
+    }
+
+    private void Caption(string text, string colour) =>
+        UiBits.Set(_customCaption, text.Length > 0 ? text : _free ? CustomHint : CustomOff, WindowLayout.Current.PreviewWidth, TextFit.Small,
+            text.Length > 0 ? colour : Theme.TextMuted);
+
+    /// <summary>Puts a modifier of the item in the box, to change it there.</summary>
+    public void StartEdit(string text)
+    {
+        _editing = true;
+        _editSeen = false;
+        TextBoxText.Write(_customBox, text);
+        if (_customAddCaption is not null) _customAddCaption.Text = "Save";
+        Caption("Change it, then Save. Click it again to cancel.", Theme.Gold);
+    }
+
+    /// <summary>The box adds modifiers again, empty.</summary>
+    public void StopEdit()
+    {
+        if (!_editing) return;
+        _editing = false;
+        ClearCustom();
+        if (_customAddCaption is not null) _customAddCaption.Text = "Add";
+        Caption("", Theme.TextMuted);
+    }
+
+    /// <summary>Empties the box (its modifier is on the item).</summary>
+    public void ClearCustom() => TextBoxText.Write(_customBox, "");
+
+    private void SetBody(IReadOnlyList<ListRow> rows) => SetBody([.. rows.Select(r => (r, -1))]);
+
+    private void SetBody(IReadOnlyList<(ListRow Row, int Mod)> rows)
+    {
+        _body = rows;
+        Render();
+    }
+
+    private void Render() => _list.SetRows([.. _notes.Select(n => n.Row), .. _body.Select(b => b.Row)]);
+
     public void SetGenerating(bool busy)
     {
         if (_generateCaption is not null) _generateCaption.Text = busy ? "GENERATING..." : "GENERATE ITEM";
     }
 
-    public void Status(string text, string colour) => UiBits.Set(_status, text, 468f, TextFit.Small, colour);
+    public void Status(string text, string colour) => UiBits.Set(_status, text, WindowLayout.Current.PreviewWidth, TextFit.Small, colour);
 
     /// <summary>The item exactly as the server built it.</summary>
     public void Show(FbItemPreview preview)
     {
         _preview = preview;
         string rarityColour = FoulbornColours.ForRarity(preview.Rarity);
-        UiBits.Set(_name, Title(preview), 468f, TextFit.Normal * 1.3f, rarityColour, tip: false);
-        UiBits.Set(_base, preview.BaseName, 468f, TextFit.Normal, rarityColour, tip: false);
+        UiBits.Set(_name, Title(preview), WindowLayout.Current.PreviewWidth, TextFit.Normal * 1.3f, rarityColour, tip: false);
+        UiBits.Set(_base, preview.BaseName, WindowLayout.Current.PreviewWidth, TextFit.Normal, rarityColour, tip: false);
         string quality = preview.Quality > 0 ? $" | Quality +{preview.Quality}%" : "";
-        UiBits.Set(_props, $"Item Level {preview.ItemLevel}{quality}", 468f, TextFit.Small, FoulbornColours.Property, tip: false);
+        UiBits.Set(_props, $"Item Level {preview.ItemLevel}{quality}", WindowLayout.Current.PreviewWidth, TextFit.Small, FoulbornColours.Property, tip: false);
         var flags = new List<string>();
         if (preview.Foulborn) flags.Add("Foulborn");
         if (preview.Vestigial) flags.Add("Vestigial");
@@ -163,46 +268,51 @@ public sealed class ItemPreviewPanel : IDisposable
         if (preview.Corrupted) flags.Add("Corrupted");
         // Editing the held item: what it keeps that the code does not carry (last: the line may be cut, its tooltip is whole).
         if (preview.Kept is { Count: > 0 } kept) flags.Add("Keeps " + string.Join(", ", kept));
-        UiBits.Set(_flags, string.Join("  -  ", flags), 468f, TextFit.SmallCaps,
+        UiBits.Set(_flags, string.Join("  -  ", flags), WindowLayout.Current.PreviewWidth, TextFit.SmallCaps,
             preview.Corrupted && !preview.Foulborn ? FoulbornColours.Corrupted : FoulbornColours.Mutated);
 
-        var rows = new List<ListRow>();
+        var rows = new List<(ListRow Row, int Mod)>();
         foreach (FbPreviewLine line in preview.Implicits)
-            rows.AddRange(Rows(line));
+            rows.AddRange(Rows(line).Select(r => (r, line.Mod)));
         if (preview.Implicits.Count > 0 && preview.Explicits.Count > 0)
-            rows.Add(new ListRow(new string('-', Math.Min(44, _list.RowChars)), Theme.TextFaint, Selectable: false));
+            rows.Add((new ListRow(new string('-', Math.Min(44, _list.RowChars)), Theme.TextFaint, Selectable: false), -1));
         foreach (FbPreviewLine line in preview.Explicits)
-            rows.AddRange(Rows(line));
+            rows.AddRange(Rows(line).Select(r => (r, line.Mod)));
         if (preview.Corrupted)
-            rows.Add(new ListRow("Corrupted", FoulbornColours.Corrupted, Selectable: false));
-        if (rows.Count == 0) rows.Add(new ListRow("No modifiers", Theme.TextFaint, Selectable: false));
-        _list.SetRows(rows);
+            rows.Add((new ListRow("Corrupted", FoulbornColours.Corrupted, Selectable: false), -1));
+        if (rows.Count == 0) rows.Add((new ListRow("No modifiers", Theme.TextFaint, Selectable: false), -1));
+        SetBody(rows);
     }
 
     /// <summary>Why the server will not build the spec, one reason per row.</summary>
     public void ShowErrors(IReadOnlyList<string> errors)
     {
         _preview = null;
-        UiBits.Set(_flags, "This item cannot be made as it is", 468f, TextFit.SmallCaps, Theme.Error);
+        UiBits.Set(_flags, "This item cannot be made as it is", WindowLayout.Current.PreviewWidth, TextFit.SmallCaps, Theme.Error);
         // Each reason wrapped over as many rows as it needs, so none is cut.
-        _list.SetRows([.. errors.SelectMany(e => TextFit.Wrap(e, _list.RowChars).Select(part => new ListRow(part, Theme.Error, Selectable: false,
+        SetBody([.. errors.SelectMany(e => TextFit.Wrap(e, _list.RowChars).Select(part => new ListRow(part, Theme.Error, Selectable: false,
             Tooltip: () => TooltipContent.FromLines("Not allowed", [new TooltipLine(e, Theme.Text)]))))]);
     }
 
     public void Clear(string message)
     {
         _preview = null;
-        UiBits.Set(_name, "", 468f, TextFit.Normal, tip: false);
-        UiBits.Set(_base, "", 468f, TextFit.Normal, tip: false);
-        UiBits.Set(_props, "", 468f, TextFit.Small, tip: false);
-        UiBits.Set(_flags, "", 468f, TextFit.Small);
-        _list.SetRows([.. TextFit.Wrap(message, _list.RowChars).Select(part => new ListRow(part, Theme.TextFaint, Selectable: false))]);
+        UiBits.Set(_name, "", WindowLayout.Current.PreviewWidth, TextFit.Normal, tip: false);
+        UiBits.Set(_base, "", WindowLayout.Current.PreviewWidth, TextFit.Normal, tip: false);
+        UiBits.Set(_props, "", WindowLayout.Current.PreviewWidth, TextFit.Small, tip: false);
+        UiBits.Set(_flags, "", WindowLayout.Current.PreviewWidth, TextFit.Small);
+        SetBody([.. TextFit.Wrap(message, _list.RowChars).Select(part => new ListRow(part, Theme.TextFaint, Selectable: false))]);
     }
 
     public void OnFrame(float deltaSeconds)
     {
         _itemLevel.OnFrame(deltaSeconds);
         _quality.OnFrame(deltaSeconds);
+        if (_editing)
+        {
+            if (TextBoxText.Read(_customBox).Length > 0) _editSeen = true;
+            else if (_editSeen) EditEmptied?.Invoke();
+        }
         _list.OnFrame();
     }
 
@@ -229,8 +339,9 @@ public sealed class ItemPreviewPanel : IDisposable
 
     /// <summary>One modifier line of the item, wrapped over as many rows as it needs (the preview cuts nothing).</summary>
     private IEnumerable<ListRow> Rows(FbPreviewLine line) =>
-        TextFit.Wrap(line.Text, _list.RowChars).Select(part => new ListRow(part, FoulbornColours.ForKind(line.Kind), Selectable: false,
-            Tooltip: () => TooltipContent.FromLines(KindName(line.Kind), [new TooltipLine(line.Text, FoulbornColours.ForKind(line.Kind))])));
+        TextFit.Wrap(line.Text, _list.RowChars).Select(part => new ListRow(part, FoulbornColours.ForKind(line.Kind), Selectable: _free && line.Mod >= 0, Header: true,
+            Tooltip: () => TooltipContent.FromLines(KindName(line.Kind), [new TooltipLine(line.Text, FoulbornColours.ForKind(line.Kind)),
+                .. _free && line.Mod >= 0 ? new[] { new TooltipLine("Click to change it", Theme.TextMuted) } : []])));
 
     private static string KindName(string kind) => kind switch
     {
@@ -279,6 +390,10 @@ public sealed class ItemPreviewPanel : IDisposable
     {
         foreach (IDisposable tooltip in _tooltips) tooltip.Dispose();
         _tooltips.Clear();
+        CustomTyped = null;
+        CustomPasteClicked = null;
+        ModClicked = null;
+        EditEmptied = null;
         GenerateClicked = null;
         RefreshClicked = null;
         ResetClicked = null;

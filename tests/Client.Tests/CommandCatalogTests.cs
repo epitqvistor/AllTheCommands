@@ -11,7 +11,7 @@ public sealed partial class CommandCatalogTests
     [Fact]
     public void Warnings_fit_beside_the_parameters_they_share_space_with()
     {
-        int width = TextFit.Chars(CommandDetailView.ParamInputWidth, TextFit.Small);
+        int width = TextFit.Chars(WindowLayout.Compact.ParamWidth, TextFit.Small);
         foreach (string name in CommandCatalog.DescribedNames)
         {
             CommandEntry entry = CommandCatalog.Describe(new CommandInfo(name, "/" + name, []));
@@ -218,7 +218,7 @@ public sealed partial class CommandCatalogTests
     [Fact]
     public void Preview_lines_hold_a_full_item_json()
     {
-        int perLine = TextFit.Chars(CommandDetailView.PreviewLineWidth, TextFit.Small);
+        int perLine = TextFit.Chars(WindowLayout.Compact.DetailWidth - 16f, TextFit.Small);
         Assert.True(perLine * CommandDetailView.PreviewLines >= CommandCatalog.ItemJsonMaxLength);
     }
 

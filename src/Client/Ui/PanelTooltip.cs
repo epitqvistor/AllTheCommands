@@ -21,7 +21,7 @@ public static class PanelTooltip
 
     /// <summary>Lines the frame has (tooltip_line_0..N-1 in Panel.ui).</summary>
     public const int MaxLines = 24;
-    private const float PanelWidth = 1460f; // $w in Panel.ui
+    private static float PanelWidth => WindowLayout.Current.Window;
     private const float Width = 720f;
     private const float Pad = 12f;
     private const float TitleHeight = 34f;
@@ -243,7 +243,7 @@ public static class PanelTooltip
         UiRect anchor = entry.Control.Rect;
         float scale = panel.Width > 0f ? panel.Width / PanelWidth : 1f;
         if (scale is < 0.25f or > 4f) scale = 1f;
-        float panelHeight = panel.Height > 0f ? panel.Height / scale : 1000f;
+        float panelHeight = panel.Height > 0f ? panel.Height / scale : 1440f;
         float left = (anchor.X - panel.X) / scale, top = (anchor.Y - panel.Y) / scale;
         float right = left + anchor.Width / scale, bottom = top + anchor.Height / scale;
 
@@ -272,7 +272,7 @@ public static class PanelTooltip
     /// Puts <paramref name="control"/> (<paramref name="width"/> x <paramref name="height"/>) with its top-left corner at
     /// (<paramref name="x"/>, <paramref name="y"/>) in a parent of <paramref name="parentWidth"/> x
     /// <paramref name="parentHeight"/>. Under LECE 1.6.0 SetPosition is an offset from where the control sits centred in
-    /// its parent (measured in game: a 720-wide tooltip set to x=422 in the 1460-wide window drew at x=792).
+    /// its parent (measured in game: a 720-wide tooltip set to x=422 in a 1460-wide window drew at x=792).
     /// </summary>
     private static void Place(IUiControl control, float parentWidth, float parentHeight, float width, float height, float x, float y) =>
         control.SetPosition(x - (parentWidth - width) / 2f, y - (parentHeight - height) / 2f);

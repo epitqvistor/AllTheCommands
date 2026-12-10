@@ -17,31 +17,31 @@ public sealed class CommandDetailView : IDisposable
     private const int DescriptionLines = 3;
     private const int WarningLines = 5;
     // Widths of the labels in GmCommandsTab.ui, in .ui units: every text set at runtime is fitted to them (TextFit).
-    private const float TextWidth = 920f;
-    private const float ParamLabelWidth = 200f;
-    private const float ParamHintWidth = 240f;
-    public const float ParamInputWidth = 440f;
-    private const float SuggestionsWidth = 454f;
-    private const float SuggestionsHeight = 10 * Theme.RowHeight;
-    private const float SuggestionsCaptionWidth = 460f;
-    private const float SuggestionsSourceWidth = 462f;
-    private const float ResultWidth = 660f;
-    private static readonly int DescriptionWidth = TextFit.Chars(TextWidth, TextFit.Normal);
-    private static readonly int WarningWidth = TextFit.Chars(ParamInputWidth, TextFit.Small);
+    private static float TextWidth => WindowLayout.Current.DetailWidth;
+    private static float ParamInputWidth => WindowLayout.Current.ParamWidth;
+    private static float ParamLabelWidth => ParamInputWidth / 2f;
+    private static float ParamHintWidth => ParamInputWidth / 2f;
+    private static float SuggestionsWidth => ParamInputWidth - 8f;
+    private const float SuggestionsHeight = 20 * Theme.RowHeight;
+    private static float SuggestionsCaptionWidth => ParamInputWidth;
+    private static float SuggestionsSourceWidth => ParamInputWidth;
+    private static float ResultWidth => ParamInputWidth;
+    private static int DescriptionWidth => TextFit.Chars(TextWidth, TextFit.Normal);
+    private static int WarningWidth => TextFit.Chars(ParamInputWidth, TextFit.Small);
     private const float ConfirmWindow = 4f;
     private const float LookupDelay = 0.3f;
     // The unique roll editor (unique and radius jewels): one row per modifier, up to two editable values each.
     private const int RollRows = 10;
     private const int RollValuesPerRow = 2;
-    private const float RollLabelWidth = 290f;
+    private static float RollLabelWidth => ParamInputWidth - 190f;
     // With one box (at the right edge) the text may run up to it: roll_label is this wide in GmCommandsTab.ui.
-    private const float RollOneBoxLabelWidth = 364f;
-    private const float RollFullWidth = 440f;
+    private static float RollOneBoxLabelWidth => ParamInputWidth - 96f;
+    private static float RollFullWidth => ParamInputWidth;
     private const float RollsDelay = 0.4f;
     // The long-text preview under a ParamSpec.Preview parameter: preview_line_* in GmCommandsTab.ui.
     public const int PreviewLines = 14;
-    public const float PreviewLineWidth = 904f;
-    private const float RollRowHeight = 28f;
+    private static float PreviewLineWidth => TextWidth - 16f;
+    private const float RollRowHeight = 36f;
 
     private readonly IClientContext _context;
     private readonly CommandClient _client;
@@ -53,6 +53,7 @@ public sealed class CommandDetailView : IDisposable
     private readonly IButton _execute;
     private readonly IUiControl _suggestionsPanel;
     private readonly ITextBox _suggestionsSearch;
+    private readonly IUiControl _suggestionsSearchEdge;
     private readonly IUiControl _sourceHost;
     private readonly IComboBox _source;
     private readonly List<int> _sourceSlots = [];
@@ -100,12 +101,13 @@ public sealed class CommandDetailView : IDisposable
         _suggestionsCaption = root.Require<ILabel>("suggestions_caption");
         _suggestionsPanel = root.Require<IUiControl>("suggestions_panel");
         _suggestionsSearch = root.Require<ITextBox>("suggestions_search");
+        _suggestionsSearchEdge = root.Require<IUiControl>("suggestions_search_edge");
         _suggestionsSearch.MaxLength = 64;
         _sourceHost = root.Require<IUiControl>("suggestions_source_host");
         _source = context.Game.Ui.CreateComboBox(_sourceHost, "suggestions_source");
         Dropdowns.Track(_source);
         _source.SetPosition(0f, 0f);
-        _source.SetSize(SuggestionsSourceWidth, 32f);
+        _source.SetSize(SuggestionsSourceWidth, 36f);
         _source.SelectionChanged += OnSourceChanged;
         for (int i = 0; i < DescriptionLines; i++)
             _description[i] = root.Require<ILabel>($"desc_line_{i}");
@@ -119,7 +121,7 @@ public sealed class CommandDetailView : IDisposable
             IComboBox combo = context.Game.Ui.CreateComboBox(choiceHost, $"param_choice_{i}");
             Dropdowns.Track(combo);
             combo.SetPosition(0f, 0f);
-            combo.SetSize(ParamInputWidth, 32f);
+            combo.SetSize(ParamInputWidth, 36f);
             _slots[i] = new ParamSlot(
                 root.Require<IUiControl>($"param_row_{i}"),
                 root.Require<ILabel>($"param_label_{i}"),
@@ -142,16 +144,18 @@ public sealed class CommandDetailView : IDisposable
         {
             int index = i;
             var boxes = new ITextBox[RollValuesPerRow];
+            var edges = new IUiControl[RollValuesPerRow];
             for (int v = 0; v < RollValuesPerRow; v++)
             {
                 boxes[v] = root.Require<ITextBox>($"roll_value_{i}_{v}");
                 boxes[v].MaxLength = 8;
+                edges[v] = root.Require<IUiControl>($"roll_value_{i}_{v}_edge");
             }
             // A row whose affix can vary shows a button with the chosen affix; it opens the affix list on the right.
             IButton pick = root.Require<IButton>($"roll_pick_{i}");
             pick.Clicked += () => BeginAffixPick(index);
             _rollRows[i] = new RollRow(root.Require<IUiControl>($"roll_row_{i}"), root.Require<ILabel>($"roll_label_{i}"),
-                root.Require<ILabel>($"roll_full_{i}"), boxes, pick, root.Require<ILabel>($"roll_pick_text_{i}"),
+                root.Require<ILabel>($"roll_full_{i}"), boxes, edges, pick, root.Require<ILabel>($"roll_pick_text_{i}"),
                 root.Require<ILabel>($"roll_pick_arrow_{i}"));
             _tooltips.Add(PanelTooltip.Attach(_rollRows[i].Label, () => RollTooltip(index)));
             _tooltips.Add(PanelTooltip.Attach(_rollRows[i].Full, () => RollTooltip(index)));
@@ -369,7 +373,7 @@ public sealed class CommandDetailView : IDisposable
         _suggestionsCaption.Text = TextFit.Fit($"Suggestions - {entry.Params[index].Label}", SuggestionsCaptionWidth, TextFit.SmallCaps);
         _suggestionsCaption.Visible = true;
         _suggestionsPanel.Visible = true;
-        _suggestionsSearch.Visible = true;
+        _suggestionsSearch.Visible = _suggestionsSearchEdge.Visible = true;
         _sourceHost.Visible = _sourceSlots.Count > 1;
         int source = _sourceSlots.IndexOf(index);
         if (source >= 0 && _source.SelectedIndex != source)
@@ -445,7 +449,7 @@ public sealed class CommandDetailView : IDisposable
         _suggestionValues = [];
         _suggestionsCaption.Visible = false;
         _suggestionsPanel.Visible = false;
-        _suggestionsSearch.Visible = false;
+        _suggestionsSearch.Visible = _suggestionsSearchEdge.Visible = false;
         _sourceHost.Visible = false;
         ClearSearch();
     }
@@ -486,7 +490,7 @@ public sealed class CommandDetailView : IDisposable
             _executeLabel.ForegroundColor = Theme.Warning;
             SetResult(entry.Warning is null
                 ? $"{line} changes things that cannot be undone. Click again to run it."
-                : "Read the note on the left, then click again to run it.", Theme.Warning, []);
+                : "Read the note above, then click again to run it.", Theme.Warning, []);
             return;
         }
 
@@ -607,7 +611,7 @@ public sealed class CommandDetailView : IDisposable
         _previewCaption.Text = TextFit.Fit(full
             ? $"Preview - {text.Length} / {spec.MaxLength} characters - limit, may be cut"
             : $"Preview - {text.Length} / {spec.MaxLength} characters", TextWidth, TextFit.SmallCaps);
-        _previewCaption.ForegroundColor = full ? Theme.Warning : "rgb(150, 92, 70)";
+        _previewCaption.ForegroundColor = full ? Theme.Warning : Theme.Accent;
 
         IReadOnlyList<string> lines = TextFit.Wrap(text, TextFit.Chars(PreviewLineWidth, TextFit.Small), PreviewLines);
         for (int i = 0; i < PreviewLines; i++)
@@ -693,7 +697,7 @@ public sealed class CommandDetailView : IDisposable
             : response.Mods.Any(m => m.Options is not null)
                 ? $"Rolls - pick affix, empty = max{more}"
                 : $"Rolls - empty box = max{more}", RollFullWidth, TextFit.SmallCaps);
-        _rollsCaption.ForegroundColor = "rgb(150, 92, 70)";
+        _rollsCaption.ForegroundColor = Theme.Accent;
 
         for (int i = 0; i < RollRows && i < response.Mods.Count; i++)
         {
@@ -748,7 +752,7 @@ public sealed class CommandDetailView : IDisposable
             // With one value the box sits at the right edge, under the second column.
             int slot = values.Count == 1 ? RollValuesPerRow - 1 : v;
             bool shown = values.Count == 1 ? v == RollValuesPerRow - 1 : v < values.Count;
-            row.Boxes[v].Visible = shown;
+            row.Boxes[v].Visible = row.Edges[v].Visible = shown;
             if (!shown) continue;
             int valueIndex = values[values.Count == 1 ? 0 : v];
             row.ValueIndex[slot] = valueIndex;
@@ -770,7 +774,7 @@ public sealed class CommandDetailView : IDisposable
         if (previous >= 0 && previous != index) ShowRow(previous);
         ShowRow(index);
         _suggestionsPanel.Visible = true;
-        _suggestionsSearch.Visible = true;
+        _suggestionsSearch.Visible = _suggestionsSearchEdge.Visible = true;
         _suggestionsCaption.Visible = true;
         ShowAffixes();
     }
@@ -915,7 +919,7 @@ public sealed class CommandDetailView : IDisposable
         _tooltips.Clear();
     }
 
-    private sealed class RollRow(IUiControl row, ILabel label, ILabel full, ITextBox[] boxes, IButton pick, ILabel pickText,
+    private sealed class RollRow(IUiControl row, ILabel label, ILabel full, ITextBox[] boxes, IUiControl[] edges, IButton pick, ILabel pickText,
         ILabel pickArrow)
     {
         /// <summary>The affix button, shown in place of the label when the modifier has options.</summary>
@@ -927,6 +931,8 @@ public sealed class CommandDetailView : IDisposable
         public IUiControl Row { get; } = row;
         public ILabel Label { get; } = label;
         public ILabel Full { get; } = full;
+        /// <summary>The border behind each value box.</summary>
+        public IUiControl[] Edges { get; } = edges;
         /// <summary>The value boxes, left to right.</summary>
         public ITextBox[] Boxes { get; } = boxes;
         /// <summary>Which of the modifier's values each box edits, or -1.</summary>

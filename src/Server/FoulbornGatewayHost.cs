@@ -417,6 +417,9 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
 
     public FbModInfo? AnyMod(string id) => _anyMods.Value.ById.GetValueOrDefault(id);
 
+    public IReadOnlyList<string> Word(FbModInfo mod, IReadOnlyList<int> values) =>
+        _items.Mods.ById(mod.Id) is { } data ? ValueLines(data, values) : [];
+
     static Dictionary<string, string> ClassNames()
     {
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -973,15 +976,23 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
             item = edited;
             if (item.Rarity == ItemRarity.Rare && item.NameWords.Count > 0) name = _rolls.NameOf(item.NameWords);
         }
+        // Which of the spec's modifiers each line is of (the plan has them in the spec's order).
+        int At(PlannedMod planned)
+        {
+            for (int i = 0; i < plan.Mods.Count; i++)
+                if (ReferenceEquals(plan.Mods[i], planned)) return i;
+            return -1;
+        }
+        var scourges = plan.Scourges.ToList();
         var scourgeLines = item.Mods.Where(m => m.Section == ModSection.Scourge)
-            .SelectMany(m => _items.Mods.ByHash(m.Hash) is { } mod ? ValueLines(mod, m.Values) : Array.Empty<string>())
-            .Select(text => new FbPreviewLine(text, "scourge"));
+            .SelectMany((m, i) => _items.Mods.ByHash(m.Hash) is { } mod
+                ? ValueLines(mod, m.Values).Select(text => new FbPreviewLine(text, "scourge", spec.Free && i < scourges.Count ? At(scourges[i]) : -1)) : []);
 
         var enchantLines = kept.Where(m => m.Section == ModSection.Enchant)
             .SelectMany(m => _items.Mods.ByHash(m.Hash) is { } mod ? ValueLines(mod, m.Values) : Array.Empty<string>())
             .Select(text => new FbPreviewLine(text, "enchant"))
-            .Concat(plan.Enchants.SelectMany(p => _items.Mods.ById(p.Mod.Id) is { } mod ? ValueLines(mod, p.Values) : [])
-                .Select(text => new FbPreviewLine(text, "enchant")));
+            .Concat(plan.Enchants.SelectMany(p => _items.Mods.ById(p.Mod.Id) is { } mod
+                ? ValueLines(mod, p.Values).Select(text => new FbPreviewLine(text, "enchant", At(p))) : []));
         var preview = new FbItemPreview(
             Name: name.Length > 0 ? name : type.Name,
             BaseName: type.Name,
@@ -991,8 +1002,8 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
             Foulborn: item.Foulborn,
             Corrupted: item.Corrupted,
             Fractured: item.FracturedCount,
-            Implicits: [.. enchantLines, .. plan.Implicits.SelectMany(p => PreviewLines(p, spec.Volatile))],
-            Explicits: [.. plan.Explicits.SelectMany(p => PreviewLines(p, spec.Volatile)), .. scourgeLines],
+            Implicits: [.. enchantLines, .. plan.Implicits.SelectMany(p => PreviewLines(p, spec.Volatile, At(p)))],
+            Explicits: [.. plan.Explicits.SelectMany(p => PreviewLines(p, spec.Volatile, At(p))), .. scourgeLines],
             Vestigial: item.Vestigial,
             States: [.. FoulbornStates.All.Where(s => s switch
             {
@@ -1211,7 +1222,7 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
     ItemMod? Mod(PlannedMod planned, ModSection section) =>
         _items.Mods.ById(planned.Mod.Id) is { } mod ? new ItemMod(section, mod.Hash, [.. planned.Values]) : null;
 
-    IEnumerable<FbPreviewLine> PreviewLines(PlannedMod planned, bool volatileItem)
+    IEnumerable<FbPreviewLine> PreviewLines(PlannedMod planned, bool volatileItem, int index)
     {
         if (_items.Mods.ById(planned.Mod.Id) is not { } mod) yield break;
         // A Volatile Vaal Orb's value past the modifier's own roll shows in the corruption colour.
@@ -1231,6 +1242,6 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
                 _ => "explicit",
             };
         foreach (string line in ValueLines(mod, planned.Values))
-            yield return new FbPreviewLine(line, kind);
+            yield return new FbPreviewLine(line, kind, index);
     }
 }

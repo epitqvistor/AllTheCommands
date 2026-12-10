@@ -7,16 +7,16 @@ namespace DualMod.AllTheCommands.Client.Ui;
 /// </summary>
 public static class Theme
 {
-    public const string Gold = "rgb(210, 176, 116)";
-    public const string GoldMuted = "rgb(186, 160, 116)";
-    public const string Accent = "rgb(150, 92, 70)";
-    public const string Text = "rgb(214, 206, 190)";
-    public const string TextMuted = "rgb(150, 140, 122)";
-    public const string TextFaint = "rgb(112, 104, 92)";
-    public const string Success = "rgb(150, 196, 120)";
-    public const string Warning = "rgb(222, 170, 84)";
-    public const string Error = "rgb(214, 96, 78)";
+    public const string Gold = "rgb(226, 190, 126)";
+    public const string GoldMuted = "rgb(206, 180, 136)";
+    public const string Accent = "rgb(208, 136, 96)";
+    public const string Text = "rgb(232, 225, 210)";
+    public const string TextMuted = "rgb(182, 171, 150)";
+    public const string TextFaint = "rgb(152, 143, 126)";
+    public const string Success = "rgb(164, 212, 130)";
+    public const string Warning = "rgb(236, 188, 104)";
+    public const string Error = "rgb(236, 112, 92)";
 
     /// <summary>A list row's height, in the 1600-high UI space.</summary>
-    public const float RowHeight = 30f;
+    public const float RowHeight = 36f;
 }

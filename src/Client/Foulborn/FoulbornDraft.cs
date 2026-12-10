@@ -263,6 +263,71 @@ public sealed class FoulbornDraft
         return mod;
     }
 
+    /// <summary>Adds typed or pasted modifiers as the server read them, each the first way the item takes it, at the
+    /// typed values. Returns those added and those that were not, with why.</summary>
+    public (IReadOnlyList<DraftMod> Added, IReadOnlyList<FbTextMod> Problems) AddText(IReadOnlyList<FbTextMod> mods, DraftMod? selected, Random random)
+    {
+        var added = new List<DraftMod>();
+        var problems = new List<FbTextMod>();
+        foreach (FbTextMod mod in mods)
+        {
+            string? why = mod.Problem;
+            DraftMod? now = null;
+            foreach (FbTextCandidate c in mod.Candidates)
+            {
+                if (CanAdd(c.Mod, c.Pool, selected) is { } refused)
+                {
+                    why ??= refused;
+                    continue;
+                }
+                now = Add(c.Mod, c.Pool, selected, random);
+                now.Values = [.. c.Values];
+                break;
+            }
+            if (now is not null) added.Add(now);
+            else problems.Add(mod with { Problem = why ?? "It cannot be added." });
+        }
+        return (added, problems);
+    }
+
+    /// <summary>Changes a modifier of the item to the text the player gave it, as the server read it: its own values where
+    /// they may be so, else another modifier in its place (one of the item's own only gives way to a Foulborn one, or in
+    /// free mode). Returns the modifier now there, or null and the problem, with nothing changed.</summary>
+    public (DraftMod? Now, FbTextMod? Problem) EditText(DraftMod mod, FbTextMod read, Random random)
+    {
+        int at = Mods.IndexOf(mod);
+        if (at < 0) return (null, read with { Problem = "It is no longer on the item." });
+        var own = read.Candidates.FirstOrDefault(c => c.Pool == FoulbornPool.Edit);
+        if (own is not null && own.Values.Count == mod.Info.Stats.Count && own.Values.Select((v, i) =>
+        {
+            // A value that stays as it is needs no check: the item has it already.
+            var (low, high) = Free ? (-FreeValueLimit, FreeValueLimit) : Bounds(mod, i);
+            return (v >= low && v <= high) || (i < mod.Values.Length && v == mod.Values[i]);
+        }).All(ok => ok))
+        {
+            mod.Values = [.. own.Values];
+            return (mod, null);
+        }
+
+        bool replaceable = mod.Added || Free;
+        var others = read.Candidates.Where(c => c.Pool != FoulbornPool.Edit && (replaceable || c.Pool == FoulbornPool.Mutated)).ToList();
+        if (replaceable) Mods.RemoveAt(at);
+        var (added, problems) = AddText([read with { Candidates = others }], replaceable ? null : mod, random);
+        if (added.Count > 0)
+        {
+            DraftMod now = added[0];
+            if (replaceable && Mods.Remove(now)) Mods.Insert(Math.Min(at, Mods.Count), now);
+            if (Free && now.Role == FoulbornRole.FreeExplicit) now.Fractured = mod.Fractured;
+            return (now, null);
+        }
+        if (replaceable) Mods.Insert(at, mod);
+        if (own is not null && others.Count == 0)
+            return (null, read with { Problem = Free ? $"Values go up to {FreeValueLimit}." : "That value is out of range (Free mode takes any). It rolls:",
+                Suggestions = Free ? [] : [string.Join(" / ", mod.Info.Lines)] });
+        return (null, !replaceable && own is null
+            ? read with { Problem = "It is the item's own: only its numbers can change (Free mode takes anything)." } : problems[0]);
+    }
+
     /// <summary>The role a modifier from <paramref name="pool"/> takes on the item (an essence's modifier is an affix).</summary>
     public static string RoleOf(string pool) => pool switch
     {

@@ -45,6 +45,7 @@ public sealed class FoulbornImportTests
             return error is null ? new RuleContext([], [], [], _ => null, _ => null, 3, 3, true) : null;
         }
         public FbModInfo? AnyMod(string id) => id == "Life" ? Mod(id) : null;
+        public IReadOnlyList<string> Word(FbModInfo mod, IReadOnlyList<int> values) => mod.Lines;
     }
 
     sealed class Host(int room, bool catalogThrows = false, Task? gate = null) : IFoulbornHost

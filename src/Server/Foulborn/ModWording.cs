@@ -47,7 +47,8 @@ public static class ModWording
             if (ranges.All(r => r.Item1 == 0 && r.Item2 == 0)) continue;
             if (Pick(description, ranges) is not { } variant) continue;
             string text = Format(variant, ranges);
-            foreach (string line in text.Split('\n'))
+            // The game's text has its line breaks as a backslash and an n.
+            foreach (string line in text.Replace("\\n", "\n").Split('\n'))
                 if (line.Trim().Length > 0) lines.Add(line.Trim());
         }
         return lines;

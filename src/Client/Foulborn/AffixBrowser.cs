@@ -14,7 +14,7 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 public sealed class AffixBrowser : IDisposable
 {
     private const int PageSize = 50;
-    private const float ListWidth = 530f;
+    private static float ListWidth => WindowLayout.Current.ModifierList;
     private const string AllTags = "All categories";
     private static readonly string[] Sides = ["Both sides", "Prefixes only", "Suffixes only"];
     // The classes Eldritch Embers and Ichors work on (ItemRolls.EldritchImplicit).
@@ -47,11 +47,11 @@ public sealed class AffixBrowser : IDisposable
         _addCaption = UiBits.CaptionOf(layout, "browser_add_button");
         _sideHost = layout.Find<IUiControl>("side_host");
 
-        _poolCombo = UiBits.Combo(ui, layout.Require<IUiControl>("pool_host"), "atc_fb_pool_combo", 262f, 30f, ["-"]);
+        _poolCombo = UiBits.Combo(ui, layout.Require<IUiControl>("pool_host"), "atc_fb_pool_combo", WindowLayout.Current.FilterWidth, 36f, ["-"]);
         _poolCombo.SelectionChanged += _ => { _tags = []; Reload(0, force: true); };
-        _sideCombo = UiBits.Combo(ui, layout.Require<IUiControl>("side_host"), "atc_fb_side_combo", 256f, 30f, Sides);
+        _sideCombo = UiBits.Combo(ui, layout.Require<IUiControl>("side_host"), "atc_fb_side_combo", WindowLayout.Current.FilterWidth, 36f, Sides);
         _sideCombo.SelectionChanged += _ => Reload(0, force: true);
-        _tagCombo = UiBits.Combo(ui, layout.Require<IUiControl>("tag_host"), "atc_fb_tag_combo", 262f, 30f, [AllTags]);
+        _tagCombo = UiBits.Combo(ui, layout.Require<IUiControl>("tag_host"), "atc_fb_tag_combo", WindowLayout.Current.FilterWidth, 36f, [AllTags]);
         _tagCombo.SelectionChanged += _ => Reload(0, force: true);
 
         _search = new PolledTextBox(layout.Require<ITextBox>("browser_search_box"), 64);
@@ -64,7 +64,7 @@ public sealed class AffixBrowser : IDisposable
         if (layout.Find<IButton>("browser_add_button") is { } add)
             add.Clicked += AddSelected;
 
-        _list = new ScrollingList(context, layout.Require<IUiControl>("browser_list_host"), "atc_fb_mods", ListWidth, 8 * Theme.RowHeight, small: true, wrap: true);
+        _list = new ScrollingList(context, layout.Require<IUiControl>("browser_list_host"), "atc_fb_mods", ListWidth, 12 * Theme.RowHeight, small: true, wrap: true);
         _list.RowSelected += i => _selected = i;
         _client.ModsReceived += OnMods;
         ShowMessage("Choose an item first.");
@@ -139,7 +139,7 @@ public sealed class AffixBrowser : IDisposable
             FoulbornPool.Essence => "Any item level",
             _ when draft.Mode == FoulbornMode.Unique => "One, fractured",
             _ => $"Item level {draft.ItemLevel}",
-        }, 250f, TextFit.Small);
+        }, WindowLayout.Current.ModifierWidth - 340f, TextFit.Small);
         if (_addCaption is not null) _addCaption.Text = mutated ? "Replace original" : "Add to item";
     }
 

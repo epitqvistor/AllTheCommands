@@ -13,7 +13,7 @@ public sealed class ClassPicker : IDisposable
 {
     private const int Columns = 4;
     private const int RowsShown = 16;
-    private const float ColumnWidth = 240f;
+    private const float ColumnWidth = 300f;
 
     private readonly ILabel? _value;
     private readonly IUiControl? _popup;
@@ -90,7 +90,7 @@ public sealed class ClassPicker : IDisposable
     /// to the rows it shows.</summary>
     private void Show()
     {
-        UiBits.Set(_value, _items.Count > 0 ? _items[SelectedIndex] : string.Empty, 276f, TextFit.Normal, Theme.Text);
+        UiBits.Set(_value, _items.Count > 0 ? _items[SelectedIndex] : string.Empty, WindowLayout.Current.SourceWidth - 44f, TextFit.Normal, Theme.Text);
         _rowsPerColumn = Math.Max(1, (_items.Count + Columns - 1) / Columns);
         for (int i = 0; i < Columns; i++)
         {

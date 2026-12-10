@@ -10,20 +10,20 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 /// </summary>
 public static class FoulbornColours
 {
-    public const string UniqueName = "rgb(175, 96, 37)";
+    public const string UniqueName = "rgb(214, 128, 62)";
     public const string RareName = "rgb(255, 255, 119)";
-    public const string MagicName = "rgb(136, 136, 255)";
+    public const string MagicName = "rgb(154, 154, 255)";
     public const string NormalName = "rgb(200, 200, 200)";
-    public const string Modifier = "rgb(136, 136, 255)";
-    public const string Fractured = "rgb(161, 148, 113)";
+    public const string Modifier = "rgb(154, 154, 255)";
+    public const string Fractured = "rgb(190, 176, 136)";
     public const string Enchant = "rgb(184, 218, 242)";
-    public const string Mutated = "rgb(206, 112, 214)";
+    public const string Mutated = "rgb(218, 130, 226)";
     public const string UniqueImplicit = "rgb(232, 196, 120)";
     public const string Empowered = "rgb(255, 150, 80)";
-    public const string Corrupted = "rgb(210, 40, 40)";
+    public const string Corrupted = "rgb(236, 78, 72)";
     /// <summary>Vestigial items: the Legion (divergent) green the client words them in.</summary>
     public const string Vestigial = "rgb(80, 180, 120)";
-    public const string Property = "rgb(127, 127, 127)";
+    public const string Property = "rgb(170, 170, 170)";
     public const string Eldritch = "rgb(150, 220, 200)";
     /// <summary>Scourge modifiers: the orange the client words them in.</summary>
     public const string Scourge = "rgb(255, 140, 40)";
