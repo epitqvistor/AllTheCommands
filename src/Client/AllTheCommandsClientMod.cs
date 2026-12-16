@@ -216,6 +216,7 @@ public sealed class AllTheCommandsClientMod : IClientMod
         if (_unloading || !e.IsDown) return;
         if (e.VirtualKey == 0x0D) // VK_RETURN
         {
+            EnterKey.Down(e.IsRepeat);
             // The closed window's box can't take it: it opens or submits the chat.
             _focusLeftByWindow = false;
             // A box the window's click focused takes it (search, run a command) and may keep the focus; else it's the chat.

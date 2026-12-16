@@ -12,14 +12,14 @@ You need LocalExile 0.7.3-beta (Path of Exile client 3.29.3c or 3.29.3d) and, fo
 2. When Waypoint asks, install and enable **LECE** (LocalExile Client Extender) and approve **raw access**. If LECE is off, turn on **Settings → Enable LECE client extender**. Without LECE only the server half runs and no window appears.
 3. Close the game completely and start it again from Waypoint.
 
-In game, the HUD menu (the menu holding Options and Social) has an **All The Commands** row, and **F8** opens the window. If neither shows up, check that LECE is enabled and look in `logs\nativemods-shim.log`. To use another key, rebind "Toggle All The Commands" in the Pause Menu under Mods, in Options > Input, or in `Client/Mods/keybinds.json`; the menu row and the window's footer show the key bound now. The mod needs LECE 1.6.11 or later (HUD menu entries).
+In game, the HUD menu (the menu holding Options and Social) has an **All The Commands** row, and **F8** opens the window. If neither shows up, check that LECE is enabled and look in `logs\nativemods-shim.log`. To use another key, rebind "Toggle All The Commands" in the Pause Menu under Mods, in Options > Input, or in `Client/Mods/keybinds.json`; the menu row and the window's footer show the key bound now. The mod needs LECE 1.6.11 or later (HUD menu entries). A LocalExile newer than v0.8.0-beta needs LECE 1.8.0 and Waypoint 0.26.0: with an older LECE it disconnects with "missing LECE handshake".
 
 You don't need to copy the `Metadata/UI` files by hand: the installer puts them in `Client/Mods/all-the-commands/`.
 
 ## Requirements (building)
 
 - .NET 10 SDK
-- A clone of [LECE](https://github.com/LocalExile/LocalExile-ClientExtender) 1.6.11 or later next to this repository: `..\LocalExile-ClientExtender`. Pass a different path with `-p:LeceRoot=...`.
+- A clone of [LECE](https://github.com/LocalExile/LocalExile-ClientExtender) 1.8.0 next to this repository: `..\LocalExile-ClientExtender`. Pass a different path with `-p:LeceRoot=...`.
 - LocalExile with client 3.29.3c or 3.29.3d and LECE enabled in Waypoint; without it the client does not load the mod's client half.
 
 ## Layout
