@@ -95,9 +95,11 @@ public static partial class ModTextMatcher
     /// <param name="Word">A modifier's lines at given values.</param>
     /// <param name="Carriers">Free mode, a line no modifier words alone: the modifiers that have its stats
     /// (<see cref="StatCarriers"/>), or null.</param>
+    /// <param name="Own">Free mode: the modifiers the item came with, taken before any other that reads alike, also past
+    /// their ranges; or null.</param>
     public sealed record Scope(IReadOnlyList<IReadOnlyList<(string Pool, IReadOnlyList<FbModInfo> Mods)>> Groups,
         IReadOnlyList<FbModInfo> AnyMods, Func<FbModInfo, IReadOnlyList<int>, IReadOnlyList<string>> Word, bool Free,
-        StatCarriers? Carriers = null);
+        StatCarriers? Carriers = null, IReadOnlyList<FbModInfo>? Own = null);
 
     // The all-modifiers list is made once per league, so its index is too.
     private static readonly ConditionalWeakTable<IReadOnlyList<FbModInfo>, Index> AnyIndexes = new();
@@ -106,7 +108,8 @@ public static partial class ModTextMatcher
     {
         var any = AnyIndexes.GetValue(scope.AnyMods, l => new Index(l, scope.Word));
         var groups = scope.Groups.Select(g => g.Select(p => (p.Pool, Index: new Index(p.Mods, scope.Word))).ToList()).ToList();
-        var own = new Index(scope.Groups.SelectMany(g => g).SelectMany(p => p.Mods), scope.Word);
+        var first = new Index(scope.Own ?? [], scope.Word);
+        var own = new Index(scope.Groups.SelectMany(g => g).SelectMany(p => p.Mods).Concat(scope.Own ?? []), scope.Word);
         var search = scope.Free ? any : own;
         Func<string, bool> known = t => own.Find(t).Count > 0 || any.Find(t).Count > 0;
         var parsed = new List<(string Text, string Tag, Parsed Read)>();
@@ -143,7 +146,8 @@ public static partial class ModTextMatcher
             {
                 var run = parsed.Skip(at).Take(n).ToList();
                 var whole = Join(run);
-                if (!known(whole.Read.Template) || run.All(t => One(t.Text, t.Tag, t.Read).Candidates.Count > 0)) continue;
+                if (!known(whole.Read.Template)
+                    || (first.Find(whole.Read.Template).Count == 0 && run.All(t => One(t.Text, t.Tag, t.Read).Candidates.Count > 0))) continue;
                 var found = One(whole.Text, whole.Tag, whole.Read);
                 if (found.Candidates.Count > 0) return (found, n);
                 if (run.Any(t => search.Find(t.Read.Template).Count == 0)) failed ??= (found, n);
@@ -165,19 +169,19 @@ public static partial class ModTextMatcher
             // The item's own pools first: two modifiers may read alike, one local to the item and one not.
             var home = groups.SelectMany(g => g).SelectMany(p => p.Index.Find(wanted.Template)).OrderBy(Tier);
             var rest = any.Find(wanted.Template).OrderBy(m => m.Id.Contains("Royale", StringComparison.Ordinal) ? 4 : m.Generation switch { 1 or 2 => 0, 3 => 1, 5 => 2, _ => 3 });
-            foreach (var mods in new[] { home.ToList(), rest.ToList() })
+            foreach (var mods in new[] { first.Find(wanted.Template).ToList(), home.ToList(), rest.ToList() })
             {
-                FbTextCandidate? first = null;
+                FbTextCandidate? nearest = null;
                 foreach (var mod in mods)
                 {
                     if (Solve(mod, wanted, scope.Word) is not { } values) continue;
                     var found = new FbTextCandidate(pool, mod, values);
                     if (Outside(mod, values) == 0) return new FbTextMod(line, [found], null, []);
-                    first ??= found;
+                    nearest ??= found;
                 }
-                if (first is not null)
-                    return first.Values.All(v => Math.Abs((long)v) <= FoulbornProtocol.FreeValueLimit)
-                        ? new FbTextMod(line, [first], null, [])
+                if (nearest is not null)
+                    return nearest.Values.All(v => Math.Abs((long)v) <= FoulbornProtocol.FreeValueLimit)
+                        ? new FbTextMod(line, [nearest], null, [])
                         : new FbTextMod(line, [], $"Free mode takes values up to {FoulbornProtocol.FreeValueLimit.ToString("N0", CultureInfo.InvariantCulture)}.", []);
             }
             // No modifier words the line alone: one that has its stats carries it, the others at 0 (not shown).

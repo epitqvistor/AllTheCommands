@@ -130,6 +130,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _client.ModTextReceived += OnModText;
         _client.ImportCompleted += OnImportCompleted;
         _client.HeldReceived += OnHeld;
+        _client.ItemTextReceived += OnItemText;
         _client.PreviewReceived += OnPreview;
         _client.GenerateCompleted += OnGenerated;
 
@@ -326,7 +327,7 @@ public sealed class FoulbornCreatorTab : ITabPage
             _preview?.CustomResult("The clipboard could not be read: " + ex.Message, Theme.Error, []);
             return;
         }
-        if (FoulbornItemCode.Lines(text).Count > 0)
+        if (!CopiedItem.Is(text) && FoulbornItemCode.Lines(text).Count > 0)
         {
             _preview?.CustomResult("That is an item code: use Import.", Theme.Warning, []);
             return;
@@ -473,7 +474,8 @@ public sealed class FoulbornCreatorTab : ITabPage
 
     // ---- item codes ----
 
-    /// <summary>Import: the clipboard's item code (<see cref="FoulbornItemCode"/>) becomes the item. Its unique or base is
+    /// <summary>Import: the clipboard's item code (<see cref="FoulbornItemCode"/>), or an item copied in game or from Path of
+    /// Building (<see cref="CopiedItem"/>, which the server reads into a code), becomes the item. Its unique or base is
     /// loaded first, then its modifiers are looked up by id, then everything is put on the draft (free mode).</summary>
     private void ImportCode()
     {
@@ -502,7 +504,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _context.Logger.Info($"[import] clipboard: {text.Length} chars, starts \"{Preview(text)}\"");
         // Nothing usable on the clipboard: the import file (a converter can write the codes straight there).
         string source = "clipboard";
-        if (FoulbornItemCode.Lines(text).Count == 0 && FoulbornItemCode.Commands(text).Count == 0 && File.Exists(ImportFile))
+        if (!CopiedItem.Is(text) && FoulbornItemCode.Lines(text).Count == 0 && FoulbornItemCode.Commands(text).Count == 0 && File.Exists(ImportFile))
         {
             try
             {
@@ -515,6 +517,18 @@ public sealed class FoulbornCreatorTab : ITabPage
                 Say($"{ImportFile} could not be read: {ex.Message}", Theme.Error);
                 return;
             }
+        }
+        // Before the codes: a copied item may have lines that start with "{" too ("{ Prefix Modifier ... }").
+        if (CopiedItem.Is(text))
+        {
+            Disarm();
+            if (text.Length > FoulbornProtocol.MaxCodeLength) Say("That is too long for one copied item.", Theme.Error);
+            else
+            {
+                _client.RequestItemText(text);
+                Say("Reading the copied item...", Theme.TextMuted);
+            }
+            return;
         }
         // Several codes (a whole character, e.g. converted from Path of Building) are made straight into the inventory, and
         // the pasted slash commands (/set_level, /gem, /add_passive...) are run in order. One code goes on the item to edit.
@@ -561,6 +575,38 @@ public sealed class FoulbornCreatorTab : ITabPage
         StartImport(code);
     }
 
+    // The copied item's lines that are no modifier the server knows, shown once the item is loaded.
+    private IReadOnlyList<FbTextMod> _unread = [];
+
+    private void OnItemText(FbItemTextResponse response)
+    {
+        if (response.Code is null || FoulbornItemCode.Parse(response.Code, out string? error) is not { } code)
+        {
+            Say(response.Error ?? "The copied item could not be read.", Theme.Error);
+            return;
+        }
+        if (code.IsSimple)
+        {
+            SendImport([response.Code]);
+            Say($"Making {code.Gem ?? code.Item}...", Theme.TextMuted);
+            return;
+        }
+        _pendingHeldId = null;
+        StartImport(code);
+        _unread = response.Problems;
+        foreach (FbTextMod p in _unread) _context.Logger.Warn($"[import] not read: {p.Line}: {p.Problem}");
+    }
+
+    /// <summary>The loaded item's lines that were left out, listed over the preview; what to add to the message.</summary>
+    private string ShowUnread()
+    {
+        if (_unread.Count == 0) return "";
+        var unread = _unread;
+        _unread = [];
+        _preview?.CustomResult($"Not read: {unread.Count} line(s) (listed above).", Theme.Warning, unread);
+        return $" {unread.Count} line(s) of the copied item were not read.";
+    }
+
     private void Arm(string text)
     {
         _armedText = text;
@@ -589,6 +635,7 @@ public sealed class FoulbornCreatorTab : ITabPage
     private void StartImport(FoulbornItemCode code)
     {
         _pendingCode = code;
+        _unread = [];
         _draft.Free = true;
         ShowFree();
         SwitchMode(code.Unique is not null ? FoulbornMode.Unique : FoulbornMode.Base, force: true);
@@ -657,7 +704,8 @@ public sealed class FoulbornCreatorTab : ITabPage
             FinishImport();
             ShowFree();
             ItemChanged(newItem: true);
-            Say("Imported an item without modifiers.", Theme.Success);
+            string left = ShowUnread();
+            Say("Imported an item without modifiers." + left, left.Length == 0 ? Theme.Success : Theme.Warning);
             return true;
         }
         _client.RequestModLookup([.. code.Mods.Select(m => m.Id).Distinct(StringComparer.Ordinal)]);
@@ -690,7 +738,8 @@ public sealed class FoulbornCreatorTab : ITabPage
         string missing = response.Missing.Count == 0 ? "" : $" Unknown modifier(s) left out: {string.Join(", ", response.Missing)}.";
         string what = _draft.ReplaceHeldId is null ? "Imported" : "Editing the held item:";
         string after = _draft.ReplaceHeldId is null ? "" : " Generate replaces it.";
-        Say($"{what} {_draft.Mods.Count} modifiers (free mode).{after}{missing}", response.Missing.Count == 0 ? Theme.Success : Theme.Warning);
+        string unread = ShowUnread();
+        Say($"{what} {_draft.Mods.Count} modifiers (free mode).{after}{missing}{unread}", missing.Length + unread.Length == 0 ? Theme.Success : Theme.Warning);
     }
 
     /// <summary>Export: the item as a code on the clipboard (paste it back with Import, or keep it anywhere).</summary>
@@ -910,6 +959,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _client.ModTextReceived -= OnModText;
         _client.ImportCompleted -= OnImportCompleted;
         _client.HeldReceived -= OnHeld;
+        _client.ItemTextReceived -= OnItemText;
         _client.PreviewReceived -= OnPreview;
         _client.GenerateCompleted -= OnGenerated;
         if (_browser is not null) _keptBrowser = _browser.Current;

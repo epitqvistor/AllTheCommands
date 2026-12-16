@@ -330,6 +330,12 @@ public sealed record FbModTextRequest(int RequestId, IReadOnlyList<string> Lines
 /// <summary>S→C: what the lines are, in order.</summary>
 public sealed record FbModTextResponse(int RequestId, IReadOnlyList<FbTextMod> Mods, string? Error);
 
+/// <summary>C→S: an item as the game or Path of Building copies it (<see cref="CopiedItem"/>), to make an item code of.</summary>
+public sealed record FbItemTextRequest(int RequestId, string Text);
+
+/// <summary>S→C: the copied item's code, or why there is none. <paramref name="Problems"/>: its modifiers the code lacks.</summary>
+public sealed record FbItemTextResponse(int RequestId, string? Code, IReadOnlyList<FbTextMod> Problems, string? Error);
+
 /// <summary>One typed modifier (several lines, when they are one modifier).</summary>
 /// <param name="Candidates">The modifiers it can be, best first; empty when it cannot be added.</param>
 /// <param name="Problem">Why it cannot be added.</param>

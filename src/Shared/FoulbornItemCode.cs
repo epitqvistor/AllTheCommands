@@ -192,6 +192,8 @@ public sealed record FoulbornItemCode(string? Unique, string? BaseId, string Rar
     public string Write()
     {
         var o = new Dictionary<string, object?>();
+        if (Gem is not null) return Prefix + JsonSerializer.Serialize(new { gem = Gem, level = GemLevel, quality = Quality });
+        if (Item is not null) return Prefix + JsonSerializer.Serialize(new { item = Item });
         if (Unique is not null) o["unique"] = Unique; else o["base"] = BaseId;
         o["rarity"] = Rarity;
         o["ilvl"] = ItemLevel;
