@@ -497,6 +497,15 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
         catch (Exception) { return [$"{mod.Id}: {string.Join(", ", values)}"]; }
     }
 
+    /// <summary>The lines of plain stats and their values (a passive's); none when the descriptions cannot word them. The
+    /// attributes a passive gives (base_strength) are worded as a modifier's (additional_strength).</summary>
+    internal static IReadOnlyList<string> StatLines(IReadOnlyList<(string Id, int Value)> stats)
+    {
+        try { return ModWording.Lines([.. stats.Select(s => s.Id is "base_strength" or "base_dexterity" or "base_intelligence"
+            ? "additional_" + s.Id["base_".Length..] : s.Id)], [.. stats.Select(s => s.Value)], Describe); }
+        catch (Exception) { return []; }
+    }
+
     static StatDescription? Describe(string stat) => Descriptions.For(stat) is { } d
         ? DescriptionCache.GetValue(d, x => new StatDescription(x.Stats,
             [.. x.Variants.Select(v => new StatVariant(v.Conditions, v.Text, v.Handlers))]))

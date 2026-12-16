@@ -229,11 +229,10 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
                 .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
                 .Select(n => (n, "keystone")),
             AllTheCommandsProtocol.ClusterThemeKind => ClusterJewels.Themes
-                .Where(t => !t.Retired && t.Name.Length > 0)
+                .Where(t => t.Name.Length > 0)
                 .GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(g => (g.Key.Replace(' ', '_').ToLowerInvariant(),
-                    $"{g.Key} ({string.Join(", ", g.Select(t => t.Size).Distinct().Order().Select(SizeName))})")),
+                .Select(g => (g.Key.Replace(' ', '_').ToLowerInvariant(), ThemeDetail(g.Key, [.. g.OrderBy(t => t.Size)]))),
             AllTheCommandsProtocol.ClusterNotableKind => ClusterNotables(),
             AllTheCommandsProtocol.ClusterAffixKind => ClusterAffixes(),
             // /unique_jewel and /radius_jewel take the whole name, spaces and all, as their only argument.
@@ -333,6 +332,16 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
             return TimelessJewelCatalog.All.Count(e => e.Name.Contains(first, StringComparison.OrdinalIgnoreCase)) == 1
                 ? first
                 : entry.Name.Replace(' ', '_');
+        }
+
+        /// <summary>A theme as "Aura Effect (medium, no longer drops): 3% increased effect of Non-Curse Auras from your
+        /// Skills": its sizes, those the game no longer gives a new jewel marked, and what each small passive grants.</summary>
+        private static string ThemeDetail(string name, IReadOnlyList<ClusterJewels.Theme> themes)
+        {
+            string sizes = string.Join("; ", themes.Select(t => SizeName(t.Size) + (t.Retired ? ", no longer drops" : "")).Distinct());
+            string grants = string.Join(" / ", themes.Select(t => string.Join(", ", FoulbornGameCatalog.StatLines(t.Stats)))
+                .Where(l => l.Length > 0).Distinct());
+            return grants.Length > 0 ? $"{name} ({sizes}): {grants}" : $"{name} ({sizes})";
         }
 
         private static string SizeName(int size) => size switch { 0 => "small", 1 => "medium", _ => "large" };
