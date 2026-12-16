@@ -31,6 +31,10 @@ public sealed class GmCommandsTab : ITabPage
     private PagedList? _list;
     /// <summary>The command list's rows on a page (gen_ui.py: list_host).</summary>
     public const int ListRows = 19;
+    /// <summary>The rows of the list when it scrolls: down to where the pager ends.</summary>
+    public const int ScrolledRows = 20;
+    /// <summary>gen_ui.py: list_host.</summary>
+    public const float ListTop = 76f;
     private CommandDetailView? _detail;
 
     private IReadOnlyList<CommandEntry> _entries = [];
@@ -142,8 +146,10 @@ public sealed class GmCommandsTab : ITabPage
 
         IUiControl listHost = _layout.Require<IUiControl>("list_host");
         _list = new PagedList(new ScrollingList(_context, listHost, "atc_cmd", WindowLayout.Current.CommandList, ListRows * Theme.TallRowHeight,
-                scrollbarRoom: ScrollingList.PagedRoom, look: RowLook.Tall),
-            new PagerView(_layout, "cmd", WindowLayout.Current.CommandPager), ListRows);
+                scrollbarRoom: ScrollingList.PagedRoom, look: RowLook.Tall, fullWhenItFits: true),
+            new PagerView(_layout, "cmd", WindowLayout.Current.CommandPager), ListRows,
+            new ListPlace(listHost, 24f, ListTop, WindowLayout.Current.CommandList, Theme.TallRowHeight,
+                WindowLayout.Current.CommandPanel, DetailFlow.PanelHeight, ScrolledRows));
         _list.RowSelected += OnRowSelected;
 
         _detail = new CommandDetailView(_context, _client, _main, _layout);

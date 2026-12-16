@@ -28,6 +28,10 @@ public sealed class CommandDetailView : IDisposable
     private static float SuggestionsWidth => WindowLayout.Current.SuggestionList;
     /// <summary>The suggestion list's rows on a page (gen_ui.py: suggestions_host).</summary>
     public const int SuggestionRows = 16;
+    /// <summary>The suggestions on screen when they scroll: down to where the pager ends.</summary>
+    public const int ScrolledRows = 18;
+    /// <summary>gen_ui.py: suggestions_host.</summary>
+    public const float SuggestionsTop = 188f;
     /// <summary>The quick list's rows on screen (gen_ui.py: quick_host).</summary>
     public const int QuickListRows = 19;
     private const float SuggestionsHeight = SuggestionRows * Theme.TallRowHeight;
@@ -236,8 +240,10 @@ public sealed class CommandDetailView : IDisposable
 
         IUiControl suggestionsHost = root.Require<IUiControl>("suggestions_host");
         _suggestions = new PagedList(new ScrollingList(context, suggestionsHost, "atc_suggest", SuggestionsWidth, SuggestionsHeight,
-                scrollbarRoom: ScrollingList.PagedRoom, wrap: true, look: RowLook.Tall),
-            new PagerView(root, "sugg", WindowLayout.Current.SuggestionPager), SuggestionRows);
+                scrollbarRoom: ScrollingList.PagedRoom, wrap: true, look: RowLook.Tall, fullWhenItFits: true),
+            new PagerView(root, "sugg", WindowLayout.Current.SuggestionPager), SuggestionRows,
+            new ListPlace(suggestionsHost, 24f, SuggestionsTop, SuggestionsWidth, Theme.TallRowHeight,
+                WindowLayout.Current.SidePanel, DetailFlow.PanelHeight, ScrolledRows));
         _suggestions.RowSelected += OnSuggestionSelected;
         _quick = new ScrollingList(context, root.Require<IUiControl>("quick_host"), "atc_quick", SuggestionsWidth,
             QuickListRows * Theme.TallRowHeight, fullWhenItFits: true, look: RowLook.Tall);

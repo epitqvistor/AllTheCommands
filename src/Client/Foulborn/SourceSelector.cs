@@ -14,8 +14,12 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 /// </summary>
 public sealed class SourceSelector : IDisposable
 {
-    /// <summary>As many as the list shows, so it never scrolls beside its pager (gen_ui.py: source_list_host).</summary>
+    /// <summary>As many as the list shows: a page of it, unless it scrolls (gen_ui.py: source_list_host).</summary>
     public const int PageSize = 14;
+
+    /// <summary>Entries asked for at a time.</summary>
+    private int Page => _scrolls ? ListStyle.ServerPage : PageSize;
+    private bool _scrolls = ListStyle.Current.Scrolls;
     private static float ListWidth => WindowLayout.Current.SourceList;
     private const string AllClasses = "All item classes";
 
@@ -75,10 +79,10 @@ public sealed class SourceSelector : IDisposable
                 Reload(0);
             };
         _pager = new PagerView(layout, "source", WindowLayout.Current.SourcePager);
-        _pager.PageChosen += page => Reload((page - 1) * PageSize);
+        _pager.PageChosen += page => Reload((page - 1) * Page);
 
         _list = new ScrollingList(context, layout.Require<IUiControl>("source_list_host"), "atc_fb_src", ListWidth, PageSize * Theme.TallRowHeight,
-            scrollbarRoom: ScrollingList.PagedRoom, look: RowLook.Tall);
+            scrollbarRoom: ScrollingList.PagedRoom, look: RowLook.Tall, fullWhenItFits: true);
         _list.RowSelected += OnRowSelected;
 
         _client.ClassesReceived += OnClasses;
@@ -102,6 +106,11 @@ public sealed class SourceSelector : IDisposable
     public void OnFrame(float deltaSeconds)
     {
         _search.OnFrame(deltaSeconds);
+        if (_scrolls != ListStyle.Current.Scrolls)
+        {
+            _scrolls = !_scrolls;
+            Reload(_offset + _list.TopIndex);
+        }
         _list.OnFrame();
         _classPicker.OnFrame();
     }
@@ -150,10 +159,11 @@ public sealed class SourceSelector : IDisposable
     private void Reload(int offset)
     {
         if (_classes.Count == 0) return;
+        offset = PagedRows.PageStart(offset, Page);
         _offset = offset;
         if (_mode == FoulbornMode.Unique)
-            _client.RequestUniques(_search.Text, ClassId, _filter == UniqueFilter.FoulbornOnly, offset, PageSize, _filter == UniqueFilter.Legacy);
-        else _client.RequestBases(_search.Text, ClassId, offset, PageSize);
+            _client.RequestUniques(_search.Text, ClassId, _filter == UniqueFilter.FoulbornOnly, offset, Page, _filter == UniqueFilter.Legacy);
+        else _client.RequestBases(_search.Text, ClassId, offset, Page);
     }
 
     private void OnUniques(FbUniquesResponse response)
@@ -189,8 +199,9 @@ public sealed class SourceSelector : IDisposable
     {
         if (rows.Count == 0) rows.Add(new ListRow(empty, Theme.TextFaint, Selectable: false));
         _list.SetRows(rows, selected);
+        _list.ScrollTo(selected);
         if (_count is not null) _count.Text = $"{_total} found";
-        _pages.At(_offset, _total, PageSize);
+        _pages.At(_offset, _total, Page);
         _pager.Show(_pages);
     }
 

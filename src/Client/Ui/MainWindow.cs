@@ -31,6 +31,15 @@ public sealed class MainWindow : IDisposable
     private volatile float _uiPerPixel;
     private volatile bool _disposed;
 
+    /// <summary>The switch between numbered pages and a scrollbar, left of the close button (gen_ui.py: panel).</summary>
+    public const string ListSwitch = "lists_switch";
+    public const float ListSwitchWidth = 220f, ListSwitchHeight = 40f;
+    /// <summary>What the switch takes of the title bar, left of the close button: not for dragging the window.</summary>
+    public const float ListSwitchRoom = ListSwitchWidth + 32f;
+
+    private readonly SegmentedSwitch _lists;
+    private readonly ILabel? _listsCaption;
+
     public event Action? Closed;
 
     /// <param name="host">The game's UI root (see <see cref="PanelHost"/>); the window is created inside it.</param>
@@ -71,6 +80,11 @@ public sealed class MainWindow : IDisposable
 
             if (_window.Find<IButton>("close_button") is { } close)
                 close.Clicked += Close;
+
+            _listsCaption = _window.Find<ILabel>("lists_caption");
+            _lists = new SegmentedSwitch(_window, ListSwitch, 2, ListSwitchWidth, ListSwitchHeight);
+            _lists.SetOptions(["Pages", "Scroll"], ListStyle.Current.Scrolls ? 1 : 0);
+            _lists.Changed += OnListStyle;
 
             // A page is built the first time its tab shows: building every tab at open was most of the open's lag.
             foreach (Func<MainWindow, ITabPage> factory in pageFactories)
@@ -154,7 +168,7 @@ public sealed class MainWindow : IDisposable
 
     // SetPosition places the window relative to the spot its float = centre puts it (and drops Panel.ui's y), so
     // that spot is measured with SetPosition(0, 0), as Spectre Manager does; the rect follows at once, so nothing shows.
-    // The title bar is the header without the close button at its right end.
+    // The title bar is the header without the close button and the lists switch at its right end.
     // Null until the game has laid the window and its header out; OnFrame tries again each frame.
     private WindowDrag? CreateDrag((float X, float Y)? position)
     {
@@ -162,7 +176,7 @@ public sealed class MainWindow : IDisposable
         if (Screen() is not { } screen || rect.Width <= 0f || rect.Height <= 0f) return null;
         // The header's first rect can still be the centred spot before the stack layout runs: wait until it is inside.
         if (_window.Find<IUiControl>("header_bar")?.Rect is not { Width: > 0f } h || h.X < rect.X || h.X + h.Width > rect.X + rect.Width) return null;
-        float right = _window.Find<IButton>("close_button") is { } close && close.Rect.Width > 0f ? close.Rect.X - 8f : h.X + h.Width;
+        float right = _window.Find<IButton>("close_button") is { } close && close.Rect.Width > 0f ? close.Rect.X - ListSwitchRoom : h.X + h.Width;
         (float X, float Y, float Width, float Height) title = (h.X - rect.X, h.Y - rect.Y, right - h.X, h.Height);
 
         _window.SetPosition(0f, 0f);
@@ -372,8 +386,19 @@ public sealed class MainWindow : IDisposable
         }
     }
 
+    private void OnListStyle(int choice)
+    {
+        bool scrolls = choice == 1;
+        if (!ListStyle.Current.Choose(scrolls)) SetStatus(ListStyle.Current.LastError!, Theme.Error);
+        else SetStatus(scrolls ? "Lists scroll now" : "Lists turn pages now");
+    }
+
     private void Show(int index)
     {
+        // Another mod's tab has lists of its own, which the switch does not change.
+        bool ours = _pages[index] is not ExternalTabPage;
+        _lists.Visible = ours;
+        if (_listsCaption is not null) _listsCaption.Visible = ours;
         ScrollingList.ShownPage = index; // before Build: a list belongs to the page it is made in
         if (!_built[index])
         {
