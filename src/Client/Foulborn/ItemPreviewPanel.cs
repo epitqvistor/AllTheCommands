@@ -152,7 +152,7 @@ public sealed class ItemPreviewPanel : IDisposable
         _customAddCaption = UiBits.CaptionOf(layout, "custom_add_button");
         _customBox.MaxLength = ModTextLines.MaxLength;
         void Typed() => CustomTyped?.Invoke(TextBoxText.Read(_customBox).Trim());
-        _customBox.Submitted += _ => Typed();
+        _customBox.Submitted += _ => { if (EnterKey.Submits) Typed(); };
         On("custom_add_button", Typed);
         On("custom_paste_button", () => CustomPasteClicked?.Invoke());
         Clear("Choose a unique or a base to begin.");

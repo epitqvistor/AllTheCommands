@@ -188,7 +188,7 @@ public sealed class GmCommandsTab : ITabPage
         }
         _list?.OnFrame();
         _categoryList?.OnFrame();
-        // The search box's TextChanged never fires on 3.29 (see TextBoxText), so its text is polled.
+        // Before LECE 1.8.0 the search box's TextChanged never fires (see TextBoxText), so its text is polled.
         if (_search is not null)
         {
             string now = TextBoxText.Read(_search);

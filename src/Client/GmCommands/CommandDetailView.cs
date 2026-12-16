@@ -198,7 +198,7 @@ public sealed class CommandDetailView : IDisposable
             _tooltips.Add(PanelTooltip.Attach(_slots[i].Hint, () => _hintText[index] is { Length: > 0 } hint
                 ? TooltipContent.FromLines(_slots[index].Label.Text, [new TooltipLine(hint, Theme.TextMuted)], titleColor: Theme.Gold)
                 : null));
-            _slots[i].Input.Submitted += _ => OnExecuteClicked();
+            _slots[i].Input.Submitted += _ => { if (EnterKey.RunsCommand(_armed)) OnExecuteClicked(); };
             combo.SelectionChanged += _ => { _choice[index] = combo.SelectedIndex; Disarm(); ShowLine(); };
             _required[i] = root.Find<ILabel>($"param_required_{i}");
             _switches[i] = new SegmentedSwitch(root, $"param_switch_{i}", SwitchOptions, ParamInputWidth, DetailFlow.EditorHeight,
@@ -560,7 +560,7 @@ public sealed class CommandDetailView : IDisposable
         _suggestions.OnFrame();
         _quick.OnFrame();
         _popup.OnFrame();
-        // TextChanged never fires for typed text on 3.29 (see TextBoxText), so the visible boxes are polled.
+        // Before LECE 1.8.0 TextChanged never fires for typed text (see TextBoxText), so the visible boxes are polled.
         if (_entry is { } shown)
         {
             for (int i = 0; i < shown.Params.Count && i < SlotCount; i++)

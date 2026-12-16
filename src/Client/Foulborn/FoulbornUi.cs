@@ -52,7 +52,7 @@ public static class FoulbornColours
 }
 
 /// <summary>
-/// A native text box whose edits are polled (on 3.29 its TextChanged never fires for typed text, see
+/// A native text box whose edits are polled (before LECE 1.8.0 its TextChanged never fires for typed text, see
 /// <see cref="TextBoxText"/>): <see cref="Settled"/> is raised once the text has stopped changing for a moment.
 /// </summary>
 public sealed class PolledTextBox
