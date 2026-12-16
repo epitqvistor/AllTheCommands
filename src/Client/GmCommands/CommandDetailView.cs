@@ -884,7 +884,11 @@ public sealed class CommandDetailView : IDisposable
     public static string SuggestionText(ValueOption option, string kind)
     {
         // Cluster themes and notables are sent as tokens (fire_damage, AfflictionNotable...): the row shows the name.
-        // A theme's detail is "Fire Damage (large, medium)", a timeless jewel's "Lethal Pride (Karui, seed ...)": the row
+        // A theme's detail is "Aura Effect (medium): 3% increased effect of ...": the row leaves out only the sizes.
+        if (kind == AllTheCommandsProtocol.ClusterThemeKind && option.Detail.IndexOf(" (", StringComparison.Ordinal) is int sizes and > 0
+            && option.Detail.IndexOf("): ", sizes, StringComparison.Ordinal) is int grants and > 0)
+            return option.Detail[..sizes] + option.Detail[(grants + 1)..];
+        // Without what it grants it is "Fire Damage (large)", a timeless jewel's "Lethal Pride (Karui, seed ...)": the row
         // shows the name, the tooltip the rest too.
         if (option.Detail.Length > 0 && (kind == AllTheCommandsProtocol.ClusterThemeKind || kind == AllTheCommandsProtocol.TimelessKind))
             return option.Detail.IndexOf(" (", StringComparison.Ordinal) is int paren and > 0 ? option.Detail[..paren] : option.Detail;

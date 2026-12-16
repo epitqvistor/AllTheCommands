@@ -35,6 +35,12 @@ public sealed class CommandLineBuilderTests
     }
 
     [Theory]
+    [InlineData("Aura Effect (medium, no longer drops): 3% increased effect of Non-Curse Auras from your Skills", "Aura Effect: 3% increased effect of Non-Curse Auras from your Skills")]
+    [InlineData("Fire Damage (large)", "Fire Damage")]
+    public void Cluster_theme_row_shows_its_name_and_what_it_grants(string detail, string expected) =>
+        Assert.Equal(expected, CommandDetailView.SuggestionText(new ValueOption("id", detail), AllTheCommandsProtocol.ClusterThemeKind));
+
+    [Theory]
     [InlineData("Added Small Passive Skills also grant: +14 to Strength", "+14 to Strength")]
     [InlineData("Added Small Passive Skills have 35% increased Effect", "Added Small Passive Skills have 35% increased Effect")]
     public void Cluster_affix_row_shows_what_the_passives_grant(string detail, string expected) =>
