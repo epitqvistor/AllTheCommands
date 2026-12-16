@@ -146,10 +146,15 @@ public sealed partial class WindowLayoutTests
             Assert.Contains(panel, b => b.Id == $"tab_{i}_button" && b.Height == TabStrip.ButtonHeight);
         }
         Is(panel, "status_label", at.StatusWidth, 34f);
+        Is(panel, MainWindow.ListSwitch, MainWindow.ListSwitchWidth, MainWindow.ListSwitchHeight);
+        Box lists = Assert.Single(panel, b => b.Id == MainWindow.ListSwitch), close = Assert.Single(panel, b => b.Id == "close_button");
+        Assert.True(lists.X + lists.Width < close.X && lists.X > close.X - MainWindow.ListSwitchRoom);
 
         List<Box> gm = Read(at.Ui(AllTheCommandsProtocol.GmTabUiPath));
         Is(gm, "gm_tab_root", at.Tab, WindowLayout.TabHeight);
         Is(gm, "list_host", at.CommandList, GmCommandsTab.ListRows * Theme.TallRowHeight);
+        Assert.Equal((24f, GmCommandsTab.ListTop), Assert.Single(gm.Where(b => b.Id == "list_host").Select(b => (b.X, b.Y))));
+        Assert.Equal((24f, CommandDetailView.SuggestionsTop), Assert.Single(gm.Where(b => b.Id == "suggestions_host").Select(b => (b.X, b.Y))));
         Is(gm, "detail_title", at.DetailWidth, 50f);
         Is(gm, "detail_panel", at.DetailWidth + 48f, DetailFlow.PanelHeight);
         Is(gm, "param_row_0", at.DetailWidth, DetailFlow.ParameterRow);

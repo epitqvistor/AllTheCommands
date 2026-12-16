@@ -306,6 +306,8 @@ def panel(W, suffix):
     stacked('header_bar', inner, 66)
     label('title_label', 4, 2, 760, 36, 'All The Commands', LARGESC, GOLD, outline=True)
     label('subtitle_label', 6, 38, 760, 22, 'LocalExile Extension  -  powered by LECE', colour=MUTED)
+    label('lists_caption', inner - 42 - 20 - 220 - 100, 10, 88, 40, 'Lists', SMALLSC, MUTED, 'MiddleRight')
+    switch('lists_switch', inner - 42 - 20 - 220, 10, 220, 40, ('Pages', 'Scroll'))      # MainWindow.ListSwitch
     image_button('close_button', inner - 42, 10, 40, 40, 'Close').leaf()
     end()
     stacked('header_divider', inner - 20, 4, 'float = centre;', skin('Rule'), 'margin = 0, 4, 0, 12;')
