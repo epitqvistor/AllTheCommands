@@ -4,7 +4,7 @@ A mod for **LocalExile** (Path of Exile 3.29), built on **LECE** (LocalExile Cli
 
 ## Installing (players)
 
-You need LocalExile 0.7.3-beta (Path of Exile client 3.29.3c or 3.29.3d) and, for most of the GM Commands tab, the `gm-commands` mod.
+You need LocalExile 0.7.3-beta (Path of Exile client 3.29.3c or 3.29.3d) and, for most of the GM Commands tab, the `gm-commands` mod. With Waypoint 0.26.0 you also need [Node.js](https://nodejs.org) 24 installed (with "Add to PATH" on).
 
 1. In Waypoint open **Mods → Browse**, add the repository `epitqvistor/AllTheCommands` and install **All The Commands**.
 
@@ -13,6 +13,8 @@ You need LocalExile 0.7.3-beta (Path of Exile client 3.29.3c or 3.29.3d) and, fo
 3. Close the game completely and start it again from Waypoint.
 
 In game, the HUD menu (the menu holding Options and Social) has an **All The Commands** row, and **F8** opens the window. If neither shows up, check that LECE is enabled and look in `logs\nativemods-shim.log`. To use another key, rebind "Toggle All The Commands" in the Pause Menu under Mods, in Options > Input, or in `Client/Mods/keybinds.json`; the menu row and the window's footer show the key bound now. The mod needs LECE 1.6.11 or later (HUD menu entries). A LocalExile newer than v0.8.0-beta needs LECE 1.8.0 and Waypoint 0.26.0: with an older LECE it disconnects with "missing LECE handshake".
+
+**"The mods' game data is missing"** (2.11.1; before that, F8 drew a broken window and the HUD disappeared): LECE builds the mods' images and data with Node.js, and Waypoint 0.26.0 no longer offers it the one that comes with LocalExile. Install Node.js 24, close Waypoint completely, open it again and start the game from it. If the window then asks to restart the game once, do that: the data was built while the game was starting. Waypoint's Mods page shows the reason when the data cannot be built.
 
 You don't need to copy the `Metadata/UI` files by hand: the installer puts them in `Client/Mods/all-the-commands/`.
 
