@@ -153,8 +153,8 @@ public sealed class AffixBrowser : IDisposable
         // item's modifiers and their families.
         bool mutated = Pool == FoulbornPool.Mutated;
         // Free mode leaves nothing out: the same modifier twice, or two of one family, are allowed.
-        var excludeIds = draft.Free ? [] : draft.Mods.Select(m => m.Info.Id).ToList();
-        var excludeFamilies = mutated || draft.Free ? [] : draft.Mods.SelectMany(m => m.Info.Families).Distinct().ToList();
+        var excludeIds = draft.Free ? [] : draft.Ordinary.Select(m => m.Info.Id).ToList();
+        var excludeFamilies = mutated || draft.Free ? [] : draft.Ordinary.SelectMany(m => m.Info.Families).Distinct().ToList();
         var request = new FbModsRequest(0, Pool, draft.Base?.Id ?? "", draft.Mode == FoulbornMode.Unique ? draft.Unique?.Name ?? "" : "",
             draft.ItemLevel, _search.Text, side, tag, offset, Page, excludeIds, excludeFamilies);
         string signature = $"{request with { RequestId = 0, ExcludeIds = [], ExcludeFamilies = [] }}|{draft.Corrupted || draft.Volatile}|{string.Join(',', excludeIds)}|{string.Join(',', excludeFamilies)}";
@@ -178,13 +178,21 @@ public sealed class AffixBrowser : IDisposable
         if (_addCaption is not null) _addCaption.Text = mutated ? "Replace original" : "Add to item";
     }
 
-    /// <summary>Whose modifiers these are, and what the pool allows when there is room for both.</summary>
+    /// <inheritdoc cref="ScrollingList.OnScreen"/>
+    public bool OnScreen { set => _list.OnScreen = value; }
+
+    /// <summary>Whose modifiers these are, and what the pool allows when there is room for both. Beside the Crucible switch
+    /// there is little: what the pool allows goes first then.</summary>
     private void ShowHint(FoulbornDraft draft, string rule)
     {
-        float room = WindowLayout.Current.ModifierWidth - 296f;
+        bool beside = draft.ShowsCrucible;
+        WindowLayout at = WindowLayout.Current;
+        float room = at.BrowserHint(beside);
+        if (_hint is not null)
+            UiPlace.At(_hint, WindowLayout.BrowserHintLeft, 24f, room, 34f, at.BrowserPager.ParentWidth, at.BrowserPager.ParentHeight);
         string item = $"for {(draft.Mode == FoulbornMode.Unique ? draft.Unique?.Name : null) ?? draft.Base?.Name}";
         string both = $"{item} - {rule}";
-        UiBits.Set(_hint, TextFit.LineWidth(both, "SmallNormalSC") <= room ? both : item, room, TextFit.SmallCaps);
+        UiBits.Set(_hint, TextFit.LineWidth(both, "SmallNormalSC") <= room ? both : beside ? rule : item, room, TextFit.SmallCaps);
     }
 
     private void OnMods(FbModsResponse response)
@@ -248,6 +256,12 @@ public sealed class AffixBrowser : IDisposable
             facts.AddRange(TextFit.Wrap($"From: {m.Source}", 70).Select(line => new TooltipLine(line, Theme.TextMuted)));
         foreach (FbStatRange s in m.Stats)
             facts.Add(new TooltipLine($"{s.Stat}: {(s.Min == s.Max ? s.Min.ToString(System.Globalization.CultureInfo.InvariantCulture) : $"{s.Min} to {s.Max}")}", Theme.TextFaint));
+        if (m.Crucible is { } crucible)
+        {
+            facts.Add(new TooltipLine($"Crucible slot {string.Join(", ", crucible.Columns.Select(c => c + 1))}", FoulbornColours.Scourge));
+            if (crucible.Doubtful)
+                facts.AddRange(TextFit.Wrap("May not work: the server's code does not name every stat of it.", 70).Select(l => new TooltipLine(l, Theme.TextMuted)));
+        }
         if (m.Tags.Count > 0) facts.Add(new TooltipLine($"Categories: {string.Join(", ", m.Tags)}", Theme.TextFaint));
         sections.Add(new TooltipSection(facts));
         string title = m.Name.Length > 0 ? m.Name : Kind(m);
@@ -263,6 +277,7 @@ public sealed class AffixBrowser : IDisposable
             FoulbornProtocol.CorruptedGeneration => "Corruption implicit",
             FoulbornProtocol.ExarchGeneration => "Searing Exarch implicit",
             FoulbornProtocol.EaterGeneration => "Eater of Worlds implicit",
+            _ when m.Crucible is not null => "Crucible modifier",
             _ => $"Generation {m.Generation}",
         };
 

@@ -15,6 +15,7 @@ namespace DualMod.AllTheCommands.Server.Foulborn;
 /// <param name="CorruptedImplicit">A corruption implicit of the base at the item level, or null.</param>
 /// <param name="EldritchImplicit">A Searing Exarch or Eater of Worlds implicit the base can have, or null (always null
 /// for a unique).</param>
+/// <param name="Crucible">A Crucible modifier the base can have at the item level (any slot, any tier), or null.</param>
 public sealed record RuleContext(
     IReadOnlyList<FbModInfo> OwnImplicits,
     IReadOnlyList<FbModInfo> Originals,
@@ -26,7 +27,8 @@ public sealed record RuleContext(
     bool HasQuality,
     IReadOnlyDictionary<string, IReadOnlyList<int>>? MutationSlots = null,
     Func<string, FbModInfo?>? CorruptedImplicit = null,
-    Func<string, FbModInfo?>? EldritchImplicit = null);
+    Func<string, FbModInfo?>? EldritchImplicit = null,
+    Func<string, FbModInfo?>? Crucible = null);
 
 /// <summary>One modifier of a checked spec, with its game data.</summary>
 public sealed record PlannedMod(FbModInfo Mod, string Role, IReadOnlyList<int> Values, int Slot, bool Fractured, bool Empowered);
@@ -59,8 +61,10 @@ public sealed record FoulbornPlan(FbSpec Spec, bool Foulborn, IReadOnlyList<Plan
     /// <summary>Free mode: the enchantments the player put on the item (an anoint...), in order.</summary>
     public IEnumerable<PlannedMod> Enchants => Mods.Where(m => m.Role == FoulbornRole.FreeEnchant);
 
-    /// <summary>Free mode: the scourge modifiers the player put on the item, in order.</summary>
-    public IEnumerable<PlannedMod> Scourges => Mods.Where(m => m.Role == FoulbornRole.FreeScourge);
+    /// <summary>What goes in the item's scourge list: free mode's scourge modifiers in the order the player put them,
+    /// then the Crucible ones by slot.</summary>
+    public IEnumerable<PlannedMod> Scourges => Mods.Where(m => m.Role == FoulbornRole.FreeScourge)
+        .Concat(Mods.Where(m => m.Role == FoulbornRole.Crucible).OrderBy(m => m.Slot));
 }
 
 /// <summary>
@@ -77,6 +81,8 @@ public sealed record FoulbornPlan(FbSpec Spec, bool Foulborn, IReadOnlyList<Plan
 /// - a corruption implicit (ItemRolls.CorruptedImplicitPool) needs a corrupted item, at most two (double corruption);
 /// - a Searing Exarch and an Eater of Worlds implicit go only on a normal, magic or rare helmet, body armour, pair of
 ///   gloves or boots, at most one of each (ItemRolls.EldritchImplicit);
+/// - a Crucible modifier fills one of five slots: a node of that column whose spawn tags fit the base, at the item level,
+///   each node once; only weapons, shields and fishing rods have them;
 /// - two modifiers of one family never share an item (ItemRolls, Exciting Items);
 /// - every value is in its range: the unique's own roll where it has one, else the modifier's.
 /// </summary>
@@ -128,12 +134,15 @@ public static class FoulbornRules
             if (!explicitSlots.Contains(slot)) problems.Add($"Modifier {slot + 1} ({Label(context.Originals[slot])}) is missing.");
 
         // Nothing twice; added modifiers never share a family with another modifier of the item.
-        foreach (var group in planned.GroupBy(p => p.Mod.Id).Where(g => g.Count() > 1))
+        // Crucible modifiers have rules of their own.
+        CheckCrucible(planned, free: false, problems);
+        var listed = planned.Where(p => p.Role != FoulbornRole.Crucible).ToList();
+        foreach (var group in listed.GroupBy(p => p.Mod.Id).Where(g => g.Count() > 1))
             problems.Add($"{Label(group.First().Mod)} is on the item twice.");
         var reported = new HashSet<(string, string)>();
         foreach (PlannedMod mod in planned.Where(p => p.Role is FoulbornRole.UniqueImplicit or FoulbornRole.Affix
                      or FoulbornRole.CorruptedImplicit or FoulbornRole.EldritchImplicit))
-            foreach (PlannedMod other in planned)
+            foreach (PlannedMod other in listed)
             {
                 if (other.Mod.Id == mod.Mod.Id || !other.Mod.Families.Intersect(mod.Mod.Families).Any()) continue;
                 var key = string.CompareOrdinal(mod.Mod.Id, other.Mod.Id) < 0 ? (mod.Mod.Id, other.Mod.Id) : (other.Mod.Id, mod.Mod.Id);
@@ -210,6 +219,11 @@ public static class FoulbornRules
                 problems.Add($"{choice.Id} is not a Searing Exarch or Eater of Worlds implicit this base can have.");
                 return null;
 
+            case FoulbornRole.Crucible:
+                if (context.Crucible?.Invoke(choice.Id) is { Crucible: not null } node) return node;
+                problems.Add($"{choice.Id} is not a Crucible modifier this item can have at its item level.");
+                return null;
+
             case FoulbornRole.Affix:
                 if (context.Affix(choice.Id) is { Generation: 1 or 2 } affix) return affix;
                 problems.Add($"{choice.Id} is not a prefix or suffix this base rolls at item level (or an essence gives it).");
@@ -219,6 +233,26 @@ public static class FoulbornRules
                 problems.Add($"{choice.Id}: unknown role \"{choice.Role}\".");
                 return null;
         }
+    }
+
+    /// <summary>The Crucible slots: five, one modifier in each, none empowered. Outside free mode each modifier is in a
+    /// column its node can be in, and a node is on the item once, whatever its tier.</summary>
+    static void CheckCrucible(List<PlannedMod> planned, bool free, List<string> problems)
+    {
+        var nodes = planned.Where(p => p.Role == FoulbornRole.Crucible).ToList();
+        foreach (var node in nodes)
+        {
+            if (node.Slot is < 0 or >= CrucibleItems.Slots)
+                problems.Add($"{Label(node.Mod)}: a Crucible slot is 1 to {CrucibleItems.Slots}, not {node.Slot + 1}.");
+            else if (!free && !node.Mod.Crucible!.Columns.Contains(node.Slot))
+                problems.Add($"{Label(node.Mod)} cannot be in Crucible slot {node.Slot + 1}.");
+            if (node.Empowered) problems.Add($"{Label(node.Mod)}: a Crucible modifier cannot be empowered.");
+        }
+        foreach (var group in nodes.GroupBy(n => n.Slot).Where(g => g.Count() > 1))
+            problems.Add($"Crucible slot {group.Key + 1} is filled twice.");
+        if (free) return;
+        foreach (var group in nodes.GroupBy(n => n.Mod.Crucible!.Node, StringComparer.Ordinal).Where(g => g.Count() > 1))
+            problems.Add($"{Label(group.First().Mod)} is in two Crucible slots.");
     }
 
     /// <summary>The unique's Foulborn modifier the choice names: of a modifier listed more than once (as it is now and
@@ -341,7 +375,13 @@ public static class FoulbornRules
                 problems.Add($"{Label(mod)}: values must be {-FoulbornProtocol.FreeValueLimit:N0} to {FoulbornProtocol.FreeValueLimit:N0}.");
                 continue;
             }
-            if (mod.Stats.FirstOrDefault(s => FoulbornProtocol.IsScalingStat(s.Stat)) is { } scaling)
+            if (choice.Role == FoulbornRole.Crucible)
+            {
+                // Its own values only: that is what lets it have a stat that scales other values.
+                if (mod.Crucible is null) { problems.Add($"{Label(mod)} is not a Crucible modifier."); continue; }
+                if (!CrucibleItems.InRange(mod, choice.Values)) { problems.Add($"{Label(mod)}: a Crucible modifier keeps its own values."); continue; }
+            }
+            else if (mod.Stats.FirstOrDefault(s => FoulbornProtocol.IsScalingStat(s.Stat)) is { } scaling)
             {
                 problems.Add($"{Label(mod)}: free mode does not take {scaling.Stat}, which scales other values or the quality.");
                 continue;
@@ -350,9 +390,10 @@ public static class FoulbornRules
             if (choice.Fractured && !isExplicit) problems.Add($"{Label(mod)}: only an explicit can be fractured.");
             planned.Add(new PlannedMod(mod, choice.Role, [.. choice.Values], choice.Slot, choice.Fractured && isExplicit, choice.Empowered));
         }
-        long effect = planned.Sum(p => p.Mod.Stats.Select((s, i) => FoulbornProtocol.IsEffectStat(s.Stat) ? Math.Abs((long)p.Values[i]) : 0L).Sum());
+        CheckCrucible(planned, free: true, problems);
+        long effect = planned.Sum(p => p.Mod.Stats.Select((s, i) => FoulbornProtocol.IsMagnitudeStat(s.Stat) ? Math.Abs((long)p.Values[i]) : 0L).Sum());
         if (effect > FoulbornProtocol.MaxFreeEffectPercent)
-            problems.Add($"Modifier effect stats may add up to {FoulbornProtocol.MaxFreeEffectPercent}% at most, not {effect:N0}%.");
+            problems.Add($"Modifier effect and magnitude stats may add up to {FoulbornProtocol.MaxFreeEffectPercent}% at most, not {effect:N0}%.");
         if (problems.Count > 0) return null;
         bool foulborn = spec.Foulborn ?? planned.Any(p => p.Role == FoulbornRole.Mutated
             || p.Mod.Id.StartsWith("MutatedUnique", StringComparison.Ordinal));

@@ -18,11 +18,14 @@ public sealed class DraftMod(FbModInfo info, string role, int slot, int[] values
     /// <summary>Added by the player (can be removed), as opposed to a slot of the unique or base.</summary>
     public bool Added => Role is FoulbornRole.UniqueImplicit or FoulbornRole.Affix or FoulbornRole.CorruptedImplicit
         or FoulbornRole.EldritchImplicit or FoulbornRole.FreeImplicit or FoulbornRole.FreeExplicit or FoulbornRole.FreeEnchant
-        or FoulbornRole.FreeScourge;
+        or FoulbornRole.FreeScourge or FoulbornRole.Crucible;
 
     public bool IsEnchant => Role == FoulbornRole.FreeEnchant;
 
     public bool IsScourge => Role == FoulbornRole.FreeScourge;
+
+    /// <summary>In one of the Crucible slots (<see cref="Slot"/>, 0 to 4): set in the Crucible view, not with the others.</summary>
+    public bool IsCrucible => Role == FoulbornRole.Crucible;
 
     public bool IsImplicit => FoulbornRole.IsImplicit(Role);
 
@@ -103,9 +106,53 @@ public sealed class FoulbornDraft
         ItemLevel = 86;
     }
 
-    /// <summary>Starts from a unique as the server creates it: its implicits and explicits in their slots.</summary>
-    public void StartUnique(FbUniqueDetailResponse detail, Random random)
+    // ---- Crucible slots ----
+
+    /// <summary>The Crucible modifiers, by slot.</summary>
+    public IEnumerable<DraftMod> Crucible => Mods.Where(m => m.IsCrucible).OrderBy(m => m.Slot);
+
+    /// <summary>The modifiers the Modifiers view edits: all but the Crucible ones.</summary>
+    public IEnumerable<DraftMod> Ordinary => Mods.Where(m => !m.IsCrucible);
+
+    public DraftMod? CrucibleIn(int slot) => Mods.FirstOrDefault(m => m.IsCrucible && m.Slot == slot);
+
+    /// <summary>Whether the window offers the Crucible view: an item that could have a tree, any item in free mode, and one
+    /// that has such modifiers (to take them off).</summary>
+    public bool ShowsCrucible => HasItem && (Free || CrucibleItems.HasTree(Base?.ClassId) || Mods.Any(m => m.IsCrucible));
+
+    /// <summary>Puts a modifier in a Crucible slot, in place of the one there. Null when the item can take no more.</summary>
+    public DraftMod? SetCrucible(int slot, FbModInfo info)
     {
+        var mod = new DraftMod(info, FoulbornRole.Crucible, slot, [.. info.Stats.Select(s => s.Max)]);
+        if (CrucibleIn(slot) is { } old) Mods[Mods.IndexOf(old)] = mod;
+        else if (Free && Mods.Count >= FoulbornProtocol.MaxFreeSpecMods) return null;
+        else Mods.Add(mod);
+        return mod;
+    }
+
+    /// <summary>Empties a Crucible slot; false when it was empty.</summary>
+    public bool ClearCrucible(int slot) => Mods.RemoveAll(m => m.IsCrucible && m.Slot == slot) > 0;
+
+    /// <summary>Outside free mode, empties the Crucible slots whose modifier needs a higher item level; how many.</summary>
+    public int DropCrucibleAboveLevel() => Free ? 0 : Mods.RemoveAll(m => m.IsCrucible && m.Info.Level > ItemLevel);
+
+    /// <summary>Puts the last item's Crucible modifiers on this one: those it can have too, or all in free mode. How many
+    /// were left out.</summary>
+    int KeepCrucible(List<DraftMod> last, IReadOnlyList<string>? fits)
+    {
+        var kept = last.Where(m => Free || fits?.Contains(m.Info.Id) == true).ToList();
+        Mods.AddRange(kept);
+        return last.Count - kept.Count;
+    }
+
+    int FreeCrucibleSlot(FbModInfo info) =>
+        CrucibleItems.Place([info.Crucible], Mods.Where(m => m.IsCrucible).Select(m => m.Slot))[0];
+
+    /// <summary>Starts from a unique as the server creates it: its implicits and explicits in their slots, and the last
+    /// item's Crucible modifiers where they fit. How many of those were left out.</summary>
+    public int StartUnique(FbUniqueDetailResponse detail, Random random)
+    {
+        var crucible = Crucible.ToList();
         Reset(FoulbornMode.Unique);
         Unique = detail.Unique;
         Base = detail.Base;
@@ -118,11 +165,14 @@ public sealed class FoulbornDraft
             Mods.Add(new DraftMod(detail.Implicits[i], FoulbornRole.OwnImplicit, i, Roll(detail.Implicits[i], RollKind.Random, random)));
         for (int i = 0; i < detail.Explicits.Count; i++)
             Mods.Add(new DraftMod(detail.Explicits[i], FoulbornRole.Original, i, Roll(detail.Explicits[i], RollKind.Random, random)));
+        return KeepCrucible(crucible, detail.CrucibleFits);
     }
 
-    /// <summary>Starts from a base: its own implicits, no affixes yet.</summary>
-    public void StartBase(FbBaseDetailResponse detail, Random random, int itemLevel)
+    /// <summary>Starts from a base: its own implicits, no affixes yet, and the last item's Crucible modifiers where they
+    /// fit. How many of those were left out.</summary>
+    public int StartBase(FbBaseDetailResponse detail, Random random, int itemLevel)
     {
+        var crucible = Crucible.ToList();
         Reset(FoulbornMode.Base);
         Base = detail.Base;
         MaxPrefixes = detail.MaxPrefixes;
@@ -130,6 +180,7 @@ public sealed class FoulbornDraft
         ItemLevel = Math.Clamp(itemLevel, 1, 100);
         for (int i = 0; i < detail.Implicits.Count; i++)
             Mods.Add(new DraftMod(detail.Implicits[i], FoulbornRole.OwnImplicit, i, Roll(detail.Implicits[i], RollKind.Random, random)));
+        return KeepCrucible(crucible, detail.CrucibleFits);
     }
 
     public enum RollKind { Min, Max, Random }
@@ -158,9 +209,12 @@ public sealed class FoulbornDraft
     public string? CanAdd(FbModInfo info, string pool, DraftMod? selected)
     {
         if (!HasItem) return "Choose an item first.";
-        if (Free) return Mods.Count >= FoulbornProtocol.MaxFreeSpecMods ? $"At most {FoulbornProtocol.MaxFreeSpecMods} modifiers." : null;
-        if (Mods.Any(m => m.Info.Id == info.Id)) return "That modifier is already on the item.";
-        var clash = Mods.FirstOrDefault(m => m.Info.Families.Intersect(info.Families).Any()
+        if (Free && Mods.Count >= FoulbornProtocol.MaxFreeSpecMods) return $"At most {FoulbornProtocol.MaxFreeSpecMods} modifiers.";
+        if (FoulbornPool.IsCrucible(pool)) return FreeCrucibleSlot(info) < 0 ? "All five Crucible slots are taken." : null;
+        if (Free) return null;
+        // A Crucible modifier takes no place among the others, and clashes with none.
+        if (Ordinary.Any(m => m.Info.Id == info.Id)) return "That modifier is already on the item.";
+        var clash = Ordinary.FirstOrDefault(m => m.Info.Families.Intersect(info.Families).Any()
             && !(pool == FoulbornPool.Mutated && ReferenceEquals(m, selected)));
         if (clash is not null && pool != FoulbornPool.Mutated) return $"Same modifier family as \"{First(clash.Info)}\".";
         switch (pool)
@@ -224,6 +278,7 @@ public sealed class FoulbornDraft
     /// <summary>Adds a modifier from a pool (rolled at random), or puts a mutation in the slot of the original it replaces.</summary>
     public DraftMod Add(FbModInfo info, string pool, DraftMod? selected, Random random)
     {
+        if (FoulbornPool.IsCrucible(pool) && SetCrucible(FreeCrucibleSlot(info), info) is { } crucible) return crucible;
         int[] values = Roll(info, RollKind.Random, random);
         if (FoulbornPool.IsAny(pool) || (Free && pool == FoulbornPool.Mutated && MutationTarget(info, selected) is null))
         {
@@ -357,10 +412,10 @@ public sealed class FoulbornDraft
         return mod.Added && Mods.Remove(mod);
     }
 
-    /// <summary>Removes every added modifier and restores every mutated slot.</summary>
+    /// <summary>Removes every added modifier and restores every mutated slot. The Crucible slots stay.</summary>
     public void ClearAdded(Random random)
     {
-        foreach (var mod in Mods.ToList()) Remove(mod, random);
+        foreach (var mod in Ordinary.ToList()) Remove(mod, random);
     }
 
     /// <summary>Makes a modifier the one empowered modifier (any other stops being empowered), or stops it being one; values
@@ -439,7 +494,8 @@ public sealed class FoulbornDraft
     /// Puts a pasted item code on the item the draft was just started from (its unique or base): free mode, every
     /// modifier the code names in its order (the item's own are replaced), its values (missing ones at the top of the
     /// range, extra ones dropped), and the code's level, quality, rarity and flags. <paramref name="infos"/> are the
-    /// game data's modifiers the server found; the ids it did not find are left out.
+    /// game data's modifiers the server found; the ids it did not find are left out. A scourge modifier that is a Crucible
+    /// one takes its slot (<see cref="FoulbornItemCode.CrucibleSlots"/>).
     /// </summary>
     public void ApplyCode(FoulbornItemCode code, IReadOnlyList<FbModInfo> infos)
     {
@@ -455,24 +511,27 @@ public sealed class FoulbornDraft
         Sockets = code.Sockets ?? "";
         var byId = infos.GroupBy(i => i.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         Mods.Clear();
-        foreach (var m in code.Mods)
+        List<FoulbornItemCode.Mod> known = [.. code.Mods.Where(m => byId.ContainsKey(m.Id))
+            .Select(m => m with { Values = [.. byId[m.Id].Stats.Select((s, i) => i < m.Values.Count ? m.Values[i] : s.Max)] })];
+        int[] slots = FoulbornItemCode.CrucibleSlots(known, byId.GetValueOrDefault);
+        for (int k = 0; k < known.Count; k++)
         {
-            if (!byId.TryGetValue(m.Id, out var info)) continue;
-            int[] values = [.. info.Stats.Select((s, i) => i < m.Values.Count ? m.Values[i] : s.Max)];
-            Mods.Add(new DraftMod(info, m.Enchant ? FoulbornRole.FreeEnchant : m.Scourge ? FoulbornRole.FreeScourge
+            FoulbornItemCode.Mod m = known[k];
+            Mods.Add(new DraftMod(byId[m.Id], slots[k] >= 0 ? FoulbornRole.Crucible : m.Enchant ? FoulbornRole.FreeEnchant : m.Scourge ? FoulbornRole.FreeScourge
                     : m.Implicit ? FoulbornRole.FreeImplicit : FoulbornRole.FreeExplicit,
-                -1, values)
+                slots[k], [.. m.Values])
             {
                 Fractured = m.Fractured && !m.Implicit && !m.Enchant && !m.Scourge,
             });
         }
     }
 
-    /// <summary>The item as a pasteable code (<see cref="FoulbornItemCode"/>).</summary>
+    /// <summary>The item as a pasteable code (<see cref="FoulbornItemCode"/>); Crucible modifiers last, by slot, as scourge.</summary>
     public FoulbornItemCode ToCode() => new(Mode == FoulbornMode.Unique ? Unique?.Name : null,
         Mode == FoulbornMode.Unique ? null : Base?.Id, Mode == FoulbornMode.Unique ? "unique" : Rarity, ItemLevel, Quality,
         Corrupted || Volatile, Free && Vestigial, Free ? ForceFoulborn : null, Free ? [.. States] : [], Free ? Sockets : null,
-        [.. Mods.Select(m => new FoulbornItemCode.Mod(m.Info.Id, m.IsImplicit, [.. m.Values], m.Fractured, m.IsEnchant, m.IsScourge))]);
+        [.. Ordinary.Concat(Crucible).Select(m => new FoulbornItemCode.Mod(m.Info.Id, m.IsImplicit, [.. m.Values], m.Fractured, m.IsEnchant,
+            m.IsScourge || m.IsCrucible))]);
 
     /// <summary>Whether the item will be Foulborn: forced in free mode, else with a mutated modifier.</summary>
     public bool WillBeFoulborn => Free && ForceFoulborn is { } forced ? forced

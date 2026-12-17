@@ -8,11 +8,13 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 /// </summary>
 /// <param name="Height">The whole card.</param>
 /// <param name="ListTop">The rows' top in the panel.</param>
-/// <param name="CustomTop">The top of what is under the card.</param>
+/// <param name="CustomTop">The top of what is under the card and the art.</param>
 /// <param name="Scrolls">There are more rows than the card shows.</param>
 public sealed record ItemCardFlow(float Height, float ListTop, float ListHeight, float CustomTop, bool Scrolls)
 {
-    public const float Top = 76f, Header = 84f, Props = 40f, Row = 32f;
+    public const float Top = 76f, Header = 84f, Props = 40f, Row = 28f;
+    /// <summary>A character of the card's lines (Fonts.SmallNormal, with TextFit.LineWidth's margin for it).</summary>
+    public const float CharWidth = TextFit.Small * 1.06f;
     /// <summary>The item's art, left of the card.</summary>
     public static float ArtWidth(WindowLayout at) => at.Window > WindowLayout.Compact.Window ? 150f : 110f;
     public const float ArtHeight = 300f;
@@ -26,18 +28,28 @@ public sealed record ItemCardFlow(float Height, float ListTop, float ListHeight,
     /// <summary>The line about typed modifiers, and in free mode its box.</summary>
     public static float CustomHeight(bool free) => free ? 78f : 28f;
 
-    public static float Left(WindowLayout at) => 24f + ArtWidth(at) + 18f;
+    /// <summary>The card's left edge and width: right of the art, or the panel's whole width.</summary>
+    public static float Left(WindowLayout at, bool whole = false) => whole ? 24f : 24f + ArtWidth(at) + 18f;
+    public static float Width(WindowLayout at, bool whole) => whole ? at.PreviewWidth : at.CardWidth;
 
-    private static float RoomForRows(bool free) => PropertiesTop(free) - 16f - CustomHeight(free) - Gap - Pad - Top - Header - Props - Pad;
+    /// <summary>Where a whole card's room ends: over Reset and Refresh (gen_ui.py: reset_button).</summary>
+    public const float WholeBottom = 902f - 16f;
 
-    public static int MostRows(bool free) => (int)(RoomForRows(free) / Row);
+    private static float RoomForRows(bool free, bool whole) =>
+        (whole ? WholeBottom : PropertiesTop(free) - 16f - CustomHeight(free) - Gap) - Pad - Top - Header - Props - Pad;
 
-    public static ItemCardFlow For(int rows, bool props, bool free)
+    public static int MostRows(bool free, bool whole = false) => (int)(RoomForRows(free, whole) / Row);
+
+    /// <param name="whole">The card has the panel down to Reset to itself, without the art, the typed modifiers and the
+    /// item's properties: the Crucible view, where an item has the most lines.</param>
+    public static ItemCardFlow For(int rows, bool props, bool free, bool whole = false)
     {
-        int shown = Math.Clamp(rows, 1, MostRows(free));
+        int shown = Math.Clamp(rows, 1, MostRows(free, whole));
         float list = shown * Row, head = Header + (props ? Props : 0f) + Pad;
         float height = head + list + Pad;
-        return new ItemCardFlow(height, Top + head, list, Top + height + Gap, rows > shown);
+        // What is under the card starts at the panel's left edge, so it is under the art too, which a short card ends above.
+        float bottom = Top + (whole ? height : Math.Max(height, ArtHeight));
+        return new ItemCardFlow(height, Top + head, list, bottom + Gap, rows > shown);
     }
 }
 

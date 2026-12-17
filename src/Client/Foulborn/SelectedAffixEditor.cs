@@ -9,7 +9,8 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 /// <summary>
 /// The item's modifiers, one row each, tagged by what they are (implicit, unique, Foulborn, unique implicit, prefix or
 /// suffix, fractured, empowered), and the editor of the selected one: its values (minimum, maximum, a random roll or
-/// typed ones, all within the range the server will check), remove or restore, fracture, empower.
+/// typed ones, all within the range the server will check), remove or restore, fracture, empower. The Crucible modifiers
+/// are not here: <see cref="CrucibleView"/> has them.
 /// </summary>
 public sealed class SelectedAffixEditor : IDisposable
 {
@@ -67,7 +68,10 @@ public sealed class SelectedAffixEditor : IDisposable
     }
 
     /// <summary>The selected modifier of the item, or null.</summary>
-    public DraftMod? Selected => _draft is { } d && _selected >= 0 && _selected < d.Mods.Count ? d.Mods[_selected] : null;
+    public DraftMod? Selected => _draft is not null && _selected >= 0 ? _draft.Ordinary.ElementAtOrDefault(_selected) : null;
+
+    /// <inheritdoc cref="ScrollingList.OnScreen"/>
+    public bool OnScreen { set => _list.OnScreen = value; }
 
     public void SetDraft(FoulbornDraft draft)
     {
@@ -79,17 +83,18 @@ public sealed class SelectedAffixEditor : IDisposable
     /// <summary>Redraws the rows, keeping (or moving to) a selection.</summary>
     public void ShowRows(DraftMod? select = null)
     {
-        if (_title is not null) _title.Text = _draft?.Mods.Count > 0 ? $"Edit modifiers - {_draft.Mods.Count}" : "Edit modifiers";
-        if (_draft is not { } draft || draft.Mods.Count == 0)
+        List<DraftMod> mods = [.. _draft?.Ordinary ?? []];
+        if (_title is not null) _title.Text = mods.Count > 0 ? $"Edit modifiers - {mods.Count}" : "Edit modifiers";
+        if (mods.Count == 0)
         {
             _selected = -1;
             _list.SetRows([new ListRow(_draft?.HasItem == true ? "No modifiers" : "Choose an item first", Theme.TextFaint, Selectable: false)]);
             ShowSelected();
             return;
         }
-        if (select is not null) _selected = draft.Mods.IndexOf(select);
-        if (_selected >= draft.Mods.Count) _selected = draft.Mods.Count - 1;
-        _list.SetRows([.. draft.Mods.Select(m => new ListRow(ModText.Of(m), RowColour(m), Tooltip: () => Tooltip(m),
+        if (select is not null) _selected = mods.IndexOf(select);
+        if (_selected >= mods.Count) _selected = mods.Count - 1;
+        _list.SetRows([.. mods.Select(m => new ListRow(ModText.Of(m), RowColour(m), Tooltip: () => Tooltip(m),
             Note: Ranges(m)))], _selected);
         if (_selected >= 0) _list.ScrollTo(_selected);
         ShowSelected();
@@ -172,7 +177,7 @@ public sealed class SelectedAffixEditor : IDisposable
     private void RollAll(FoulbornDraft.RollKind kind)
     {
         if (_draft is not { HasItem: true } draft) return;
-        foreach (var mod in draft.Mods) mod.Values = draft.RollWithin(mod, kind, _random);
+        foreach (var mod in draft.Ordinary) mod.Values = draft.RollWithin(mod, kind, _random);
         Commit(Selected);
     }
 

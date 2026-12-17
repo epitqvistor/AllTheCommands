@@ -5,11 +5,12 @@ namespace DualMod.AllTheCommands.Shared;
 /// <summary>
 /// The modifier lines of a pasted text: plain lines, an item copied in game, or one copied from Path of Building. What is
 /// not a modifier (name, rarity, sockets, separators...) is left out, and what Path of Building or the game marks an
-/// implicit, enchantment or scourge line with becomes a tag in front: "{implicit}", "{enchant}", "{scourge}".
+/// implicit, enchantment or scourge line with becomes a tag in front: "{implicit}", "{enchant}", "{scourge}",
+/// "{crucible}" (Path of Building's own mark for it).
 /// </summary>
 public static partial class ModTextLines
 {
-    public const string Implicit = "implicit", Enchant = "enchant", Scourge = "scourge";
+    public const string Implicit = "implicit", Enchant = "enchant", Scourge = "scourge", Crucible = "crucible";
 
     /// <summary>Longest line read.</summary>
     public const int MaxLength = 300;
@@ -56,8 +57,9 @@ public static partial class ModTextLines
         return lines;
     }
 
-    /// <summary>What a line is marked as: implicit, enchant, scourge, or empty.</summary>
-    public static string TagOf(string line) => Has(line, Enchant) ? Enchant : Has(line, Scourge) ? Scourge : Has(line, Implicit) ? Implicit : "";
+    /// <summary>What a line is marked as: implicit, enchant, scourge, crucible, or empty.</summary>
+    public static string TagOf(string line) => Has(line, Enchant) ? Enchant : Has(line, Scourge) ? Scourge
+        : Has(line, Crucible) ? Crucible : Has(line, Implicit) ? Implicit : "";
 
     /// <summary>The line without its marks ("{crafted}", "(implicit)"...).</summary>
     public static string Untag(string line) => Marks().Replace(line, "").Trim();
@@ -65,7 +67,7 @@ public static partial class ModTextLines
     private static bool Has(string line, string mark) =>
         line.Contains($"{{{mark}}}", StringComparison.OrdinalIgnoreCase) || line.Contains($"({mark})", StringComparison.OrdinalIgnoreCase);
 
-    [GeneratedRegex(@"\{[^}]*\}|\((implicit|enchant|scourge|crafted|fractured|augmented|mutated)\)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\{[^}]*\}|\((implicit|enchant|scourge|crucible|crafted|fractured|augmented|mutated)\)", RegexOptions.IgnoreCase)]
     private static partial Regex Marks();
 
     [GeneratedRegex(@"^Rarity:\s*(\w+)", RegexOptions.IgnoreCase)]

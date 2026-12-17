@@ -17,7 +17,7 @@ DIR = Path(__file__).resolve().parent.parent / 'client/Metadata/UI/Mods/all-the-
 ROW = 36                      # Theme.RowHeight
 TALL = 50                     # Theme.TallRowHeight
 MOD = 42                      # Theme.ModifierRowHeight
-CARD = 32                     # ItemCardFlow.Row
+CARD = 28                     # ItemCardFlow.Row
 WINDOW_H, TABS_H, TAB_H = 1450, 1298, 1224
 
 # window, source column, preview column, command list, suggestions: the rest of each tab goes to its middle column
@@ -492,8 +492,8 @@ def item_tab(W, S, P, suffix):
         I = M - 48                                      # WindowLayout.ModifierWidth
         (lx, half), (rx, _) = row_of(24, I, 2)          # half: WindowLayout.FilterWidth
         with card('browser_panel', S + 18, TOP, M, 602):
-            title('browser_title', 24, 24, 240, 'Add modifiers', 2, rule=I, ornament=False)
-            label('browser_hint', 320, 24, I - 296, 34, '', SMALLSC, MUTED, 'MiddleRight')
+            title('browser_title', 24, 24, 204, 'Add modifiers', 2, rule=I, ornament=False)
+            label('browser_hint', 276, 24, I - 252, 34, '', SMALLSC, MUTED, 'MiddleRight')
             choice('pool_host', lx, 76, half)
             choice('side_host', rx, 76, half)
             choice('tag_host', lx, 128, half)
@@ -523,6 +523,18 @@ def item_tab(W, S, P, suffix):
             for (x, wd), id, text in zip(row_of(24, I, 4), ('remove', 'fracture', 'empower', 'info'),
                                          ('Remove', 'Fracture', 'Empower', 'Details')):
                 button(f'editor_{id}_button', x, 424, wd, 48, text)
+        # The Crucible view: in the place of the two panels above while view_switch is on it.
+        with frame('crucible_panel', S + 18, TOP, M, H, None, EDGE, hidden=True, art=skin('Panel', 'tile')):
+            label('crucible_title', 24, 24, 300, 34, 'Crucible modifiers', NORMALSC, HEADING, outline=True)
+            frame('crucible_title_rule', 24, 62, I, 2, 'argb( 255, 156, 45, 45 )', mouse='false').leaf()
+            frame('crucible_slots_host', 24, 76, I + 8, 5 * MOD).leaf()     # CrucibleItems.Slots
+            textbox('crucible_search_box', 24, 302, I - 178, 46)
+            placeholder('crucible_search_placeholder', 24 + I - 178 - 114, 302, 100, 46, 'search')
+            button('crucible_empty_button', 24 + I - 170, 301, 170, 48, 'Empty slot')
+            label('crucible_hint', 24, 354, I, 32, '', SMALLSC, MUTED)
+            frame('crucible_list_host', 24, 392, I + 8, 15 * MOD).leaf()    # CrucibleView.PageSize
+            pager('crucible', 24, H - 68, I, 44)                            # WindowLayout.CruciblePager
+        switch('view_switch', S + 18 + 24 + I - 320, TOP + 16, 320, 40, ('Modifiers', 'Crucible 0/5'), hidden=True, font=SMALLSC)
         with card('preview_panel', R - P, TOP, P, H):
             I = P - 48                                  # WindowLayout.PreviewWidth
             title('preview_title', 24, 24, I - TITLE_ROOM, 'Preview', 4)
@@ -541,7 +553,7 @@ def item_tab(W, S, P, suffix):
                 label(f'preview_prop_{i}', cx + 4 + i * 60, 164, 60, 34, '', SMALL, TEXT, hidden=True)
             frame('preview_props_rule', cx + 44, 198, C - 88, LINE, ITEM_RULE, hidden=True, mouse='false').leaf()
             frame('preview_list_host', cx + 4, 208, C - 8, 32).leaf()
-            with frame('custom_group', 24, 286, I, 78):
+            with frame('custom_group', 24, 386, I, 78):
                 label('custom_caption', 0, 0, I, 28, 'Turn Free on to type and change modifiers', SMALL, MUTED)
                 textbox('custom_box', 0, 32, I - 200, 46)
                 button('custom_add_button', I - 192, 32, 92, 46, 'Add')
@@ -620,8 +632,8 @@ def card_row():
     with block('Frame', 'row_root', 0, 0, 400, CARD, 'propagate_properties = false;'):
         with block('BasicButton', 'row_button', 0, 0, 400, CARD, 'mouse_enabled = true;', 'background_colour = argb( 0, 0, 0, 0 );'):
             frame('row_rule', 40, CARD // 2 - 1, 320, LINE, ITEM_RULE, hidden=True, mouse='false').leaf()
-            label('row_label', 8, 0, 384, CARD, '', NORMAL, TEXT, 'MiddleCentre', passive=True)
-            label('row_caps', 8, 0, 384, CARD, '', NORMALSC, TEXT, 'MiddleCentre', passive=True, hidden=True)
+            label('row_label', 8, 0, 384, CARD, '', SMALL, TEXT, 'MiddleCentre', passive=True)
+            label('row_caps', 8, 0, 384, CARD, '', SMALLSC, TEXT, 'MiddleCentre', passive=True, hidden=True)
     save('ListRowCard.ui', 'one line of the item card (see ListRow.ui).')
 
 

@@ -317,6 +317,7 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
 
         _implicitSources = new(BuildImplicitSources);
         // PublicationOnly: a failed build is not cached, so the next request tries again instead of failing until a restart.
+        _crucible = new(BuildCrucible, LazyThreadSafetyMode.PublicationOnly);
         _anyMods = new(BuildAnyMods, LazyThreadSafetyMode.PublicationOnly);
         _carriers = new(BuildCarriers, LazyThreadSafetyMode.PublicationOnly);
     }
@@ -381,15 +382,54 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
 
     readonly Lazy<(List<FbModInfo> List, Dictionary<string, FbModInfo> ById, List<FbModInfo> Scourge)> _anyMods;
 
+    // ---- Crucible passive trees ----
+
+    // Every node's modifier, in table order (so a node's tiers stand together). PublicationOnly: see _anyMods.
+    readonly Lazy<(List<FbModInfo> List, Dictionary<string, FbModInfo> ById)> _crucible;
+
+    const int SellNode = 2;     // WeaponPassiveSkills.Type: only raises the vendor price
+
+    /// <summary>The Crucible modifiers (WeaponPassiveSkills), without the vendor price nodes and the Ruthless versions.</summary>
+    (List<FbModInfo> List, Dictionary<string, FbModInfo> ById) BuildCrucible()
+    {
+        var byRow = new Dictionary<int, ModCatalog.Mod>();
+        foreach (var m in _items.Mods.All) byRow.TryAdd(m.Row, m);
+        var byId = new Dictionary<string, FbModInfo>(StringComparer.Ordinal);
+        var list = new List<FbModInfo>();
+        foreach (var row in ClientTables.TableOrEmpty("WeaponPassiveSkills"))
+        {
+            if (row.IntOrNull("Type") == SellNode || row.IntOrNull("Mod") is not int modRow || !byRow.TryGetValue(modRow, out var mod)
+                || mod.Stats.Count == 0 || mod.Id.Contains("HardMode", StringComparison.Ordinal)) continue;
+            int[] columns = [.. row.Ints("NodeSpawnLocation").Select(c => c - 1).Where(c => c is >= 0 and < CrucibleItems.Slots)];
+            if (columns.Length == 0) continue;
+            try
+            {
+                var info = Info(mod, i => mod.RangeAt(i), "Crucible") with
+                {
+                    Crucible = new FbCrucible(row.TextOrNull("Id") ?? mod.Id, columns, mod.Stats.Any(s => !CrucibleNodes.NamedStats.Contains(s.Name))),
+                };
+                if (byId.TryAdd(info.Id, info)) list.Add(info);
+            }
+            catch (Exception) { }       // A modifier the stat descriptions cannot word is left out.
+        }
+        return (list, byId);
+    }
+
+    /// <summary>The Crucible modifier, when this base can have it at the item level.</summary>
+    FbModInfo? CrucibleFor(string id, ItemCatalog.BaseType type, int itemLevel) =>
+        CrucibleItems.HasTree(type.Class) && _crucible.Value.ById.TryGetValue(id, out var info) && info.Level <= itemLevel
+            && _items.Mods.ById(id) is { } mod && mod.WeightFor(type.Tags) > 0 ? info : null;
+
     (List<FbModInfo> List, Dictionary<string, FbModInfo> ById, List<FbModInfo> Scourge) BuildAnyMods()
     {
+        var crucible = _crucible.Value.ById;
         var list = new List<FbModInfo>();
         foreach (var m in _items.Mods.All)
         {
             if (m.Stats.Count == 0) continue;
             // One modifier the stat descriptions cannot word must not take the whole list down: it is listed by its id
             // (and worded by its id in the preview, ValueLines). One the data cannot even range is left out.
-            try { list.Add(Info(m, i => m.RangeAt(i), FreeSource(m))); }
+            try { list.Add(Info(m, i => m.RangeAt(i), FreeSource(m)) with { Crucible = crucible.GetValueOrDefault(m.Id)?.Crucible }); }
             catch (Exception)
             {
                 try
@@ -415,6 +455,7 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
         {
             1 => "Prefix", 2 => "Suffix", 3 => "Implicit / unique", 5 => "Corruption",
             ScourgeUpside => "Scourge upside", ScourgeDownside => "Scourge downside", ScourgeGimmick => "Scourge gimmick",
+            31 or 32 => "Crucible",
             _ => $"Generation {m.GenerationType}",
         };
 
@@ -732,6 +773,10 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
                 return _anyMods.Value.List;
             case FoulbornPool.AnyScourge:
                 return _anyMods.Value.Scourge;
+            case FoulbornPool.AnyCrucible:
+                return _crucible.Value.List;
+            case FoulbornPool.Crucible:
+                return [.. _crucible.Value.List.Where(m => CrucibleFor(m.Id, type, itemLevel) is not null)];
             default:
                 error = $"Unknown pool \"{pool}\".";
                 return null;
@@ -908,7 +953,8 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
             id => affixes.Value.GetValueOrDefault(id) ?? essences.Value.GetValueOrDefault(id),
             prefixes, suffixes, type.Components.Contains("Quality"), mutationSlots,
             id => corrupted.Value.GetValueOrDefault(id),
-            id => eldritch.Value.GetValueOrDefault(id));
+            id => eldritch.Value.GetValueOrDefault(id),
+            id => CrucibleFor(id, type, Math.Clamp(itemLevel, 1, 100)));
     }
 
     /// <summary>The item a checked plan describes, made with the game's own code, and its wording.</summary>
@@ -979,7 +1025,8 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
         // Free mode: the player's enchantments (an anoint...) replace the item's own.
         var enchantMods = plan.Enchants.Select(p => Mod(p, ModSection.Enchant)).ToList();
         if (enchantMods.Count > 0) kept = [.. kept.Where(m => m.Section != ModSection.Enchant)];
-        // Free mode: the plan's scourge modifiers are the item's whole scourge list (none in the plan means none).
+        // Crucible modifiers are in the scourge list too, the one the client words in orange. Free mode: the plan's are the
+        // item's whole scourge list (none in the plan means none).
         var scourgeMods = plan.Scourges.Select(p => Mod(p, ModSection.Scourge)).ToList();
         if (spec.Free) kept = [.. kept.Where(m => m.Section != ModSection.Scourge)];
         if (implicitMods.Any(m => m is null) || explicitMods.Any(m => m is null) || enchantMods.Any(m => m is null)
@@ -1046,7 +1093,9 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
         var scourges = plan.Scourges.ToList();
         var scourgeLines = item.Mods.Where(m => m.Section == ModSection.Scourge)
             .SelectMany((m, i) => _items.Mods.ByHash(m.Hash) is { } mod
-                ? ValueLines(mod, m.Values).Select(text => new FbPreviewLine(text, "scourge", spec.Free && i < scourges.Count ? At(scourges[i]) : -1)) : []);
+                ? ValueLines(mod, m.Values).Select(text => i < scourges.Count
+                    ? new FbPreviewLine(text, scourges[i].Role == FoulbornRole.Crucible ? "crucible" : "scourge", At(scourges[i]))
+                    : new FbPreviewLine(text, "scourge")) : []);
 
         var enchantLines = kept.Where(m => m.Section == ModSection.Enchant)
             .SelectMany(m => _items.Mods.ByHash(m.Hash) is { } mod ? ValueLines(mod, m.Values) : Array.Empty<string>())

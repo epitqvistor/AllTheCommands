@@ -6,19 +6,19 @@
 begin Frame
 	id = row_root;
 	location = 0, 0;
-	size = 400, 32;
+	size = 400, 28;
 	propagate_properties = false;
 
 	begin BasicButton
 		id = row_button;
 		location = 0, 0;
-		size = 400, 32;
+		size = 400, 28;
 		mouse_enabled = true;
 		background_colour = argb( 0, 0, 0, 0 );
 
 		begin Frame
 			id = row_rule;
-			location = 40, 15;
+			location = 40, 13;
 			size = 320, 2;
 			visible = false;
 			mouse_enabled = false;
@@ -28,10 +28,10 @@ begin Frame
 		begin Label
 			id = row_label;
 			location = 8, 0;
-			size = 384, 32;
+			size = 384, 28;
 			auto_size = false;
 			text_align = MiddleCentre;
-			font = Fonts.Normal;
+			font = Fonts.SmallNormal;
 			foreground_colour = rgb( 255, 246, 238 );
 			mouse_enabled = false;
 			text = "";
@@ -40,11 +40,11 @@ begin Frame
 		begin Label
 			id = row_caps;
 			location = 8, 0;
-			size = 384, 32;
+			size = 384, 28;
 			visible = false;
 			auto_size = false;
 			text_align = MiddleCentre;
-			font = Fonts.NormalSC;
+			font = Fonts.SmallNormalSC;
 			foreground_colour = rgb( 255, 246, 238 );
 			mouse_enabled = false;
 			text = "";

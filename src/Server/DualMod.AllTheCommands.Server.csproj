@@ -12,6 +12,7 @@
     <None Include="AllTheCommandsLocalExileEntry.cs;FoulbornGatewayHost.cs;UniqueRollsGatewayHost.cs;VoidstonesGatewayCommand.cs;AtlasAllGatewayCommand.cs;AutoDoorsGatewayCommand.cs;CustomStatRowsGatewayHost.cs" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Foulborn/foulborn-wiki.tsv" LogicalName="AllTheCommands.foulborn-wiki.tsv" />
     <EmbeddedResource Include="Foulborn/legacy-uniques.tsv" LogicalName="AllTheCommands.legacy-uniques.tsv" />
+    <EmbeddedResource Include="Foulborn/crucible-stats.txt" LogicalName="AllTheCommands.crucible-stats.txt" />
     <EmbeddedResource Include="Foulborn/foulborn-legacy-values.tsv" LogicalName="AllTheCommands.foulborn-legacy-values.tsv" />
   </ItemGroup>
   <ItemGroup>

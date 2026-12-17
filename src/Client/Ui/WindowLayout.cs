@@ -66,6 +66,13 @@ public sealed record WindowLayout(string Suffix, float Window, float SourcePanel
     /// <summary>Left of the button that adds the modifier.</summary>
     public PagerPlace BrowserPager => new(24f, 534f, ModifierWidth - 268f, 44f,
         Math.Min(56f, MathF.Floor((ModifierWidth - 268f - (PagerView.Buttons + 1) * PagerPlace.Gap) / (PagerView.Buttons + 2))), MiddlePanel, 602f, Centred: false);
+    /// <summary>The bottom row of the Crucible view, which takes the whole middle column.</summary>
+    public PagerPlace CruciblePager => PagerPlace.In(MiddlePanel);
+    /// <summary>The switch between the Modifiers and the Crucible view, at the right end of the column's title row.</summary>
+    public const float ViewSwitch = 320f, ViewSwitchHeight = 40f;
+    public const float BrowserHintLeft = 276f;
+    /// <summary>The browser's hint, right of its title and left of the view switch when that shows.</summary>
+    public float BrowserHint(bool besideSwitch) => ModifierWidth + 24f - BrowserHintLeft - (besideSwitch ? ViewSwitch + 12f : 0f);
     public float FilterWidth => (ModifierWidth - 8f) / 2f;
     public float PreviewWidth => PreviewPanel - 48f;
     public float PreviewHalf => (PreviewWidth - 8f) / 2f;
