@@ -12,6 +12,8 @@ namespace DualMod.AllTheCommands.Client.GmCommands;
 /// </summary>
 public static class CommandCatalog
 {
+    /// <summary>The commands this mod itself adds, and the alllabs script's; a new one goes here.</summary>
+    public const string Custom = "Custom commands";
     public const string Character = "Character";
     public const string Items = "Items";
 
@@ -34,7 +36,7 @@ public static class CommandCatalog
 
     /// <summary>Category display order.</summary>
     public static readonly IReadOnlyList<string> CategoryOrder =
-        [Character, Items, Jewels, Monsters, Travel, Stats, TestHits, Quests, Objects, Stash, Panels, PlayerInfo, Trials, Diagnostics, Server, Other];
+        [Custom, Character, Items, Jewels, Monsters, Travel, Stats, TestHits, Quests, Objects, Stash, Panels, PlayerInfo, Trials, Diagnostics, Server, Other];
 
     private static readonly ParamSpec[] None = [];
 
@@ -44,6 +46,31 @@ public static class CommandCatalog
 
     private static readonly Dictionary<string, CommandMeta> Meta = new(StringComparer.OrdinalIgnoreCase)
     {
+        // ---- Custom commands ----
+        // This mod's own (AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, VoidstonesGatewayCommand.cs on the server).
+        [AllTheCommandsProtocol.AtlasAllCommand] = new(Custom, "Complete All Atlas Points")
+        {
+            Description = "Completes every Atlas map, the Atlas Books of Skill and the Maven Invitations, with all their Atlas passive points, saved.",
+            Params = None,
+        },
+        [AllTheCommandsProtocol.AutoDoorsCommand] = new(Custom, "Auto Open Doors")
+        {
+            Description = "Campaign doors and smashable barriers open as you come near, without a click. Kept across areas until the server restarts.",
+            Params = [ParamSpec.OptionalChoice("State", "Toggle", "on", "off")],
+        },
+        [AllTheCommandsProtocol.VoidstonesCommand] = new(Custom, "Give Voidstones")
+        {
+            Description = "Puts the Voidstones not yet socketed into the inventory; click one to socket it on the Atlas.",
+            Params = None,
+        },
+
+        // The alllabs script mod's: listed only where it is installed.
+        ["alllabs"] = new(Custom, "Complete All Labyrinths")
+        {
+            Description = "Completes every Trial of Ascendancy and all four Labyrinths, with their 8 ascendancy points. Change area afterwards to refresh everything.",
+            Params = None,
+        },
+
         // ---- Character ----
         ["set_level"] = new(Character, "Set Level")
         {
@@ -127,17 +154,6 @@ public static class CommandCatalog
         ["atlas_unlock"] = new(Character, "Unlock Atlas")
         {
             Description = "Grants the Atlas beacons, invitations and primordial keys.",
-            Params = None,
-        },
-        // This mod's own commands (AtlasAllGatewayCommand.cs, VoidstonesGatewayCommand.cs on the server).
-        [AllTheCommandsProtocol.AtlasAllCommand] = new(Character, "Complete All Atlas Points")
-        {
-            Description = "Completes every Atlas map, the Atlas Books of Skill and the Maven Invitations, with all their Atlas passive points, saved.",
-            Params = None,
-        },
-        [AllTheCommandsProtocol.VoidstonesCommand] = new(Character, "Give Voidstones")
-        {
-            Description = "Puts the Voidstones not yet socketed into the inventory; click one to socket it on the Atlas.",
             Params = None,
         },
         ["god"] = new(Character, "God Mode")

@@ -63,14 +63,40 @@ public sealed partial class CommandCatalogTests
     [Theory]
     [InlineData("atlas_reset", true)]
     [InlineData("atlas_unlock", false)]
-    [InlineData("voidstones", false)]
-    [InlineData("atlas_all", false)]
     public void Atlas_module_commands_are_character_commands(string name, bool destructive)
     {
         CommandEntry entry = CommandCatalog.Describe(new CommandInfo(name, "/" + name, []));
         Assert.Equal(CommandCatalog.Character, entry.Category);
         Assert.Empty(entry.Params);
         Assert.Equal(destructive, entry.Destructive);
+    }
+
+    [Fact]
+    public void Auto_doors_toggles_by_default()
+    {
+        CommandEntry entry = CommandCatalog.Describe(new CommandInfo("auto_doors", "/auto_doors [on | off]", []));
+        Assert.Equal("Auto Open Doors", entry.Title);
+        Assert.True(Assert.Single(entry.Params).Optional);
+    }
+
+    [Fact]
+    public void Custom_commands_have_their_own_section_listed_first()
+    {
+        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.VoidstonesCommand, "alllabs"];
+        Assert.Equal(own.Order(), CommandCatalog.DescribedNames
+            .Where(n => CommandCatalog.Describe(new CommandInfo(n, "/" + n, [])).Category == CommandCatalog.Custom).Order());
+        Assert.Equal("Custom commands", CommandCatalog.CategoryOrder[0]);
+    }
+
+    /// <summary>tools/gen_ui.py sizes the category list by hand: a new category needs a row more there.</summary>
+    [Theory]
+    [InlineData("GmCommandsTab.ui")]
+    [InlineData("GmCommandsTabCompact.ui")]
+    public void The_category_list_has_room_for_every_category(string file)
+    {
+        string path = Path.Combine(FindUp("client")!, "Metadata", "UI", "Mods", "all-the-commands", file);
+        var size = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(path), @"id = category_popup_host;\s+location = [^;]+;\s+size = \d+, (\d+);");
+        Assert.Equal((CommandCatalog.CategoryOrder.Count + 1) * (int)Theme.RowHeight, int.Parse(size.Groups[1].Value)); // and "All categories"
     }
 
     [Fact]
@@ -144,11 +170,12 @@ public sealed partial class CommandCatalogTests
     ];
 
     /// <summary>The described commands other mods register (State Control, Expanded Currencies, LE.trade bridge, PoB,
-    /// Vaalforged Scarabs, Zoom) and this mod itself; their sources are not checked out next to this repository.</summary>
+    /// Vaalforged Scarabs, Zoom, All Labyrinths) and this mod itself; their sources are not checked out next to this repository.</summary>
     private static readonly string[] ModCommands =
     [
         "save_character", "save_stash", "load_saves", "clear_stash", "fill_stash", "add_tab", "remove_tab", "make_characters",
-        "ec", "letrade", "pob", "vfscarabs", "zoom", AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.AtlasAllCommand,
+        "alllabs", "ec", "letrade", "pob", "vfscarabs", "zoom", AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.AtlasAllCommand,
+        AllTheCommandsProtocol.AutoDoorsCommand,
     ];
 
     /// <summary>Every hand-described name is a command something really registers: gm-commands (checked against a
