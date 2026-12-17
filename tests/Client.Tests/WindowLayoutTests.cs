@@ -190,6 +190,12 @@ public sealed partial class WindowLayoutTests
         Is(items, "browser_panel", at.BrowserPager.ParentWidth, at.BrowserPager.ParentHeight);
         Is(items, "editor_panel", at.BrowserPager.ParentWidth, SlotRow.PanelHeight);
         Is(items, "free_switch", at.FreeSwitch, 48f);
+        Is(items, "view_switch", WindowLayout.ViewSwitch, WindowLayout.ViewSwitchHeight);
+        Is(items, "browser_hint", at.BrowserHint(besideSwitch: false), 34f);
+        Is(items, "crucible_slots_host", at.ModifierList, CrucibleItems.Slots * Theme.ModifierRowHeight);
+        Is(items, "crucible_list_host", at.ModifierList, CrucibleView.PageSize * Theme.ModifierRowHeight);
+        Is(items, "crucible_prev_button", at.CruciblePager.Each, at.CruciblePager.Height);
+        Is(items, "crucible_panel", at.CruciblePager.ParentWidth, at.CruciblePager.ParentHeight);
         foreach (string host in new[] { "pool_host", "side_host", "tag_host" })
             Is(items, host, at.FilterWidth, DropList.Height);
     }
@@ -236,7 +242,8 @@ public sealed partial class WindowLayoutTests
         Assert.Equal(ItemCardFlow.PropertiesTop(free: false), One("props_group").Y);
         Assert.Equal((ItemCardFlow.Left(at), ItemCardFlow.Top), (One("preview_header").X, One("preview_header").Y));
         // Siblings of a panel do not overlap (a hidden twin, a border behind a box and the item card aside).
-        foreach (Box panel in new[] { toolbar, source, browser, editor })
+        Box crucible = One("crucible_panel");
+        foreach (Box panel in new[] { toolbar, source, browser, editor, crucible })
         {
             var own = items.Where(b => b.Parent == panel && !b.Id.EndsWith("_edge", StringComparison.Ordinal) && !b.Id.Contains("badge", StringComparison.Ordinal)
                 && !b.Id.StartsWith("slot", StringComparison.Ordinal) && !b.Id.Contains("_page_", StringComparison.Ordinal)
@@ -245,6 +252,30 @@ public sealed partial class WindowLayoutTests
                 foreach (Box b in own.Where(b => b != a))
                     Assert.False(a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height, $"{a.Id} overlaps {b.Id}");
         }
+    }
+
+    /// <summary>The Crucible view lies over the browser and the editor, and the switch to it over the title row of either:
+    /// clear of the titles, the hint beside it, the line under them and the filters.</summary>
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void The_view_switch_fits_in_the_title_row_of_both_views(string name)
+    {
+        WindowLayout at = Layout(name);
+        List<Box> items = Read(at.Ui(AllTheCommandsProtocol.FoulbornTabUiPath));
+        Box One(string id) => Assert.Single(items, b => b.Id == id);
+        Box browser = One("browser_panel"), editor = One("editor_panel"), crucible = One("crucible_panel"), view = One("view_switch");
+        Assert.Equal((browser.X, browser.Y, browser.Width, editor.Y + editor.Height), (crucible.X, crucible.Y, crucible.Width, crucible.Y + crucible.Height));
+        Assert.Same(browser.Parent, view.Parent);
+        Assert.Equal(browser.X + 24f + at.ModifierWidth, view.X + view.Width);
+        float left = view.X - browser.X, bottom = view.Y + view.Height - browser.Y;
+        Assert.True(WindowLayout.BrowserHintLeft + at.BrowserHint(besideSwitch: true) < left);
+        Assert.True(WindowLayout.BrowserHintLeft >= One("browser_title").X + TextFit.LineWidth("Add modifiers", "NormalSC"));
+        Assert.True(One("crucible_title").X + One("crucible_title").Width < left);
+        Assert.All(new[] { "browser_title_rule", "pool_host", "crucible_title_rule", "crucible_slots_host" }, id => Assert.True(One(id).Y > bottom, id));
+        // The longest of what stands beside the switch, "Item level 100", is whole.
+        Assert.True(TextFit.LineWidth("Item level 100", "SmallNormalSC") <= at.BrowserHint(besideSwitch: true));
+        Assert.True(TextFit.LineWidth("Crucible 5/5", "SmallNormalSC") <= view.Width / 2f);
+        Assert.Equal((at.CruciblePager.X, at.CruciblePager.Y), (One("crucible_prev_button").X, One("crucible_prev_button").Y));
     }
 
     [Fact]

@@ -16,6 +16,18 @@ public sealed class ItemArtView : IDisposable
     private readonly float _width, _height;
     private IUiWindow? _art;
     private string? _shown;
+    private bool _hasArt, _hidden;
+
+    /// <summary>Keeps the art off the screen, whatever item is shown.</summary>
+    public bool Hidden
+    {
+        get => _hidden;
+        set
+        {
+            _hidden = value;
+            if (_host is not null) _host.Visible = _hasArt && !_hidden;
+        }
+    }
 
     public ItemArtView(IUiControl layout, float width, float height)
     {
@@ -27,7 +39,8 @@ public sealed class ItemArtView : IDisposable
     public void Show(string? path, int cellsWide, int cellsHigh)
     {
         if (_host is null) return;
-        _host.Visible = path is not null;
+        _hasArt = path is not null;
+        _host.Visible = _hasArt && !_hidden;
         if (path is null || path == _shown) return;
         _shown = path;
         _art?.Close();

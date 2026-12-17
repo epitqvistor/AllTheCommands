@@ -16,7 +16,7 @@ public sealed class FoulbornClient : IDisposable
     private readonly ReplyGate? _gate;
     private readonly List<IDisposable> _subscriptions = [];
     private int _nextId;
-    private int _classesId = -1, _basesId = -1, _uniquesId = -1, _baseDetailId = -1, _uniqueDetailId = -1, _modsId = -1, _lookupId = -1, _modTextId = -1, _importId = -1, _heldId = -1;
+    private int _classesId = -1, _basesId = -1, _uniquesId = -1, _baseDetailId = -1, _uniqueDetailId = -1, _modsId = -1, _lookupId = -1, _modTextId = -1, _crucibleId = -1, _importId = -1, _heldId = -1;
     private int _previewId = -1, _generateId = -1;
     private float _generateElapsed;
 
@@ -31,6 +31,7 @@ public sealed class FoulbornClient : IDisposable
         _subscriptions.Add(context.Net.On<FbBaseDetailResponse>(r => Raise(r.RequestId == _baseDetailId, () => BaseDetailReceived?.Invoke(r))));
         _subscriptions.Add(context.Net.On<FbUniqueDetailResponse>(r => Raise(r.RequestId == _uniqueDetailId, () => UniqueDetailReceived?.Invoke(r))));
         _subscriptions.Add(context.Net.On<FbModsResponse>(r => Raise(r.RequestId == _modsId, () => ModsReceived?.Invoke(r))));
+        _subscriptions.Add(context.Net.On<FbModsResponse>(r => Raise(r.RequestId == _crucibleId, () => CrucibleReceived?.Invoke(r))));
         _subscriptions.Add(context.Net.On<FbModLookupResponse>(r => Raise(r.RequestId == _lookupId, () => ModLookupReceived?.Invoke(r))));
         _subscriptions.Add(context.Net.On<FbModTextResponse>(r => Raise(r.RequestId == _modTextId, () => ModTextReceived?.Invoke(r))));
         // Every Import's answer is raised, a late one (after the tab stopped waiting for it) included, so the codes it
@@ -49,6 +50,8 @@ public sealed class FoulbornClient : IDisposable
     public event Action<FbBaseDetailResponse>? BaseDetailReceived;
     public event Action<FbUniqueDetailResponse>? UniqueDetailReceived;
     public event Action<FbModsResponse>? ModsReceived;
+    /// <summary>The Crucible view's list: its own answer, so it and the modifier browser do not drop each other's.</summary>
+    public event Action<FbModsResponse>? CrucibleReceived;
     public event Action<FbModLookupResponse>? ModLookupReceived;
     public event Action<FbModTextResponse>? ModTextReceived;
     /// <summary>An Import's answer, and whether it is the answer to the latest Import (false: a late one).</summary>
@@ -67,11 +70,13 @@ public sealed class FoulbornClient : IDisposable
     public void RequestUniques(string query, string classId, bool foulbornOnly, int offset, int limit, bool legacy = false) =>
         _context.Net.Send(new FbUniquesRequest(_uniquesId = ++_nextId, query, classId, foulbornOnly, offset, limit, legacy));
 
-    public void RequestBaseDetail(string baseId, int itemLevel) =>
-        _context.Net.Send(new FbBaseDetailRequest(_baseDetailId = ++_nextId, baseId, itemLevel));
+    /// <param name="crucible">The last item's Crucible modifiers: the answer names those that fit this one.</param>
+    public void RequestBaseDetail(string baseId, int itemLevel, IReadOnlyList<string>? crucible = null) =>
+        _context.Net.Send(new FbBaseDetailRequest(_baseDetailId = ++_nextId, baseId, itemLevel, crucible));
 
-    public void RequestUniqueDetail(string name) =>
-        _context.Net.Send(new FbUniqueDetailRequest(_uniqueDetailId = ++_nextId, name));
+    /// <inheritdoc cref="RequestBaseDetail"/>
+    public void RequestUniqueDetail(string name, IReadOnlyList<string>? crucible = null) =>
+        _context.Net.Send(new FbUniqueDetailRequest(_uniqueDetailId = ++_nextId, name, crucible));
 
     /// <summary>Makes every item code into the inventory (server side, one after another).</summary>
     public void RequestImport(IReadOnlyList<string> codes)
@@ -96,6 +101,10 @@ public sealed class FoulbornClient : IDisposable
 
     public void RequestMods(FbModsRequest request) =>
         _context.Net.Send(request with { RequestId = _modsId = ++_nextId });
+
+    /// <inheritdoc cref="CrucibleReceived"/>
+    public void RequestCrucible(FbModsRequest request) =>
+        _context.Net.Send(request with { RequestId = _crucibleId = ++_nextId });
 
     /// <summary>Asks the server to build the item without giving it (the preview); an older preview's answer is dropped.</summary>
     public void RequestPreview(FbSpec spec) => _context.Net.Send(new FbBuildRequest(_previewId = ++_nextId, spec, Deliver: false));
@@ -158,6 +167,7 @@ public sealed class FoulbornClient : IDisposable
         BaseDetailReceived = null;
         UniqueDetailReceived = null;
         ModsReceived = null;
+        CrucibleReceived = null;
         ModTextReceived = null;
         PreviewReceived = null;
         GenerateCompleted = null;

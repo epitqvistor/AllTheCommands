@@ -23,6 +23,8 @@ public sealed class FoulbornCreatorTab : ITabPage
     // open picks up where this one left off. Reset starts over.
     private static FoulbornDraft? _keptDraft;
     private static AffixBrowser.State? _keptBrowser;
+    private static CrucibleView.State? _keptCrucible;
+    private static bool _onCrucible;
     private readonly FoulbornDraft _draft = _keptDraft ??= new FoulbornDraft();
     private readonly Random _random = new();
 
@@ -30,11 +32,13 @@ public sealed class FoulbornCreatorTab : ITabPage
     private SourceSelector? _source;
     private AffixBrowser? _browser;
     private SelectedAffixEditor? _editor;
+    private CrucibleView? _crucible;
+    private IUiControl? _browserPanel, _editorPanel, _cruciblePanel;
     private ItemPreviewPanel? _preview;
     private PresetBar? _presets;
     private DropPopup? _popup;
     private CutTextTips? _tips;
-    private SegmentedSwitch? _modeSwitch, _freeSwitch;
+    private SegmentedSwitch? _modeSwitch, _freeSwitch, _viewSwitch;
     private StepBadge[] _steps = [];
     private ResultBar? _generateResult;
     /// <summary>The slot counters (gen_ui.py: slots_{group}_caption, slot_{group}_{k}): prefixes, suffixes, fractured, Foulborn.</summary>
@@ -80,6 +84,11 @@ public sealed class FoulbornCreatorTab : ITabPage
         _freeSwitch = new SegmentedSwitch(_layout, "free_switch", 2, WindowLayout.Current.FreeSwitch, 48f);
         _freeSwitch.SetOptions(["Off", "On"], 0);
         _freeSwitch.Changed += i => { if ((i == 1) != _draft.Free) ToggleFree(); };
+        _viewSwitch = new SegmentedSwitch(_layout, "view_switch", 2, WindowLayout.ViewSwitch, WindowLayout.ViewSwitchHeight);
+        _viewSwitch.Changed += i => OpenView(i == 1);
+        _browserPanel = _layout.Find<IUiControl>("browser_panel");
+        _editorPanel = _layout.Find<IUiControl>("editor_panel");
+        _cruciblePanel = _layout.Find<IUiControl>("crucible_panel");
         _steps = [.. new[] { "source_title", "browser_title", "editor_title", "preview_title" }.Select(id => new StepBadge(_layout, id))];
         _generateResult = new ResultBar(_layout, "generate_result", WindowLayout.Current.PreviewWidth);
         IUiWindow layout = _layout;
@@ -87,8 +96,8 @@ public sealed class FoulbornCreatorTab : ITabPage
             .Select(k => (layout.Find<IUiControl>($"slot_{g}_{k}"), layout.Find<IUiControl>($"slot_{g}_{k}_on"))).ToArray()))];
 
         _source = new SourceSelector(_context, _client, _layout);
-        _source.UniquePicked += u => { _client.RequestUniqueDetail(u.Name); Say($"Loading {u.Name}...", Theme.TextMuted); };
-        _source.BasePicked += b => { _client.RequestBaseDetail(b.Id, _draft.ItemLevel); Say($"Loading {b.Name}...", Theme.TextMuted); };
+        _source.UniquePicked += u => { _client.RequestUniqueDetail(u.Name, CrucibleIds()); Say($"Loading {u.Name}...", Theme.TextMuted); };
+        _source.BasePicked += b => { _client.RequestBaseDetail(b.Id, _draft.ItemLevel, CrucibleIds()); Say($"Loading {b.Name}...", Theme.TextMuted); };
 
         _popup = new DropPopup(_context, _layout);
         _browser = new AffixBrowser(_context, _client, _layout, _popup);
@@ -97,6 +106,10 @@ public sealed class FoulbornCreatorTab : ITabPage
         _editor = new SelectedAffixEditor(_context, _layout);
         _editor.Changed += DraftChanged;
         _editor.Status += Say;
+
+        _crucible = new CrucibleView(_context, _client, _layout);
+        _crucible.Chosen += SetCrucible;
+        _crucible.Emptied += EmptyCrucible;
 
         _preview = new ItemPreviewPanel(_context, _layout, _popup);
         _preview.GenerateClicked += Generate;
@@ -145,6 +158,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _source?.SetMode(_draft.Mode);
         ItemChanged(newItem: true);
         if (_keptBrowser is { } browser) _browser?.Restore(browser);
+        if (_keptCrucible is { } crucible) _crucible?.Restore(crucible);
         Say("Back where you left off; Reset starts a new item.", Theme.TextMuted);
     }
 
@@ -188,6 +202,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _source?.OnFrame(deltaSeconds);
         _browser?.OnFrame(deltaSeconds);
         _editor?.OnFrame(deltaSeconds);
+        _crucible?.OnFrame(deltaSeconds);
         _preview?.OnFrame(deltaSeconds);
         _presets?.OnFrame(deltaSeconds);
         _popup?.OnFrame();
@@ -221,6 +236,7 @@ public sealed class FoulbornCreatorTab : ITabPage
     {
         if (!force && mode == _draft.Mode) return;
         _draft.Reset(mode);
+        _onCrucible = false;
         _modeSwitch?.Select(mode == FoulbornMode.Base ? 1 : 0);
         _source?.SetMode(mode);
         ItemChanged(newItem: true);
@@ -243,12 +259,13 @@ public sealed class FoulbornCreatorTab : ITabPage
             Say(detail.Error ?? "That unique could not be loaded.", Theme.Error);
             return;
         }
-        _draft.StartUnique(detail, _random);
+        int dropped = _draft.StartUnique(detail, _random);
         ItemChanged(newItem: true);
         if (ContinueImport()) return;
         Say(detail.Mutations.Count > 0
-            ? $"{detail.Unique.Name}: select one of its modifiers, then pick a Foulborn modifier to replace it."
-            : $"{detail.Unique.Name} has no Foulborn version; it can still get unique implicits and a fractured affix.", Theme.Text);
+            ? $"{detail.Unique.Name}: select one of its modifiers, then pick a Foulborn modifier to replace it.{Emptied(dropped)}"
+            : $"{detail.Unique.Name} has no Foulborn version; it can still get unique implicits and a fractured affix.{Emptied(dropped)}",
+            dropped > 0 ? Theme.Warning : Theme.Text);
     }
 
     private void OnBaseDetail(FbBaseDetailResponse detail)
@@ -260,10 +277,68 @@ public sealed class FoulbornCreatorTab : ITabPage
             Say(detail.Error ?? "That base could not be loaded.", Theme.Error);
             return;
         }
-        _draft.StartBase(detail, _random, _draft.ItemLevel);
+        int dropped = _draft.StartBase(detail, _random, _draft.ItemLevel);
         ItemChanged(newItem: true);
         if (ContinueImport()) return;
-        Say($"{detail.Base.Name}: up to {detail.MaxPrefixes} prefixes and {detail.MaxSuffixes} suffixes as a rare.", Theme.Text);
+        Say($"{detail.Base.Name}: up to {detail.MaxPrefixes} prefixes and {detail.MaxSuffixes} suffixes as a rare.{Emptied(dropped)}",
+            dropped > 0 ? Theme.Warning : Theme.Text);
+    }
+
+    // ---- Crucible ----
+
+    /// <summary>The item's Crucible modifiers, to ask which of them the next item can have; null when there are none.</summary>
+    private IReadOnlyList<string>? CrucibleIds() => _draft.Crucible.Select(m => m.Info.Id).ToList() is { Count: > 0 } ids ? ids : null;
+
+    private static string Emptied(int slots) => slots == 0 ? ""
+        : $" {slots} Crucible slot{(slots == 1 ? "" : "s")} emptied: {(slots == 1 ? "its modifier does" : "their modifiers do")} not fit this item.";
+
+    private void SetCrucible(int slot, FbModInfo info)
+    {
+        if (_draft.SetCrucible(slot, info) is null)
+        {
+            Say($"At most {FoulbornProtocol.MaxFreeSpecMods} modifiers.", Theme.Warning);
+            return;
+        }
+        Say($"Crucible slot {slot + 1}: {(info.Lines.Count > 0 ? info.Lines[0] : info.Id)}."
+            + (info.Crucible?.Doubtful == true ? " It may not work on this server." : ""), Theme.Text);
+        DraftChanged();
+    }
+
+    private void EmptyCrucible(int slot)
+    {
+        if (!_draft.ClearCrucible(slot)) return;
+        Say($"Crucible slot {slot + 1} emptied.", Theme.TextMuted);
+        DraftChanged();
+    }
+
+    /// <summary>The player goes to the other view; a drop-down of the one before is closed with it.</summary>
+    private void OpenView(bool crucible)
+    {
+        _popup?.Close();
+        _onCrucible = crucible;
+        // The box a modifier is changed in is not in the Crucible view.
+        if (crucible) StopEdit();
+        ShowView();
+    }
+
+    /// <summary>The middle column: the modifier browser and editor, or the Crucible slots. An item without Crucible
+    /// modifiers has no switch.</summary>
+    private void ShowView()
+    {
+        bool offered = _draft.ShowsCrucible, crucible = offered && _onCrucible;
+        if (_viewSwitch is not null)
+        {
+            _viewSwitch.SetOptions(["Modifiers", $"Crucible {_draft.Crucible.Count()}/{CrucibleItems.Slots}"], crucible ? 1 : 0);
+            _viewSwitch.Visible = offered;
+        }
+        if (_browserPanel is not null) _browserPanel.Visible = !crucible;
+        if (_editorPanel is not null) _editorPanel.Visible = !crucible;
+        if (_cruciblePanel is not null) _cruciblePanel.Visible = crucible;
+        // A hidden list would still take the mouse wheel from the one in its place.
+        if (_browser is not null) _browser.OnScreen = !crucible;
+        if (_editor is not null) _editor.OnScreen = !crucible;
+        _crucible?.Show(crucible);
+        _preview?.ShowWhole(crucible);
     }
 
     private void AddModifier(FbModInfo info, string pool)
@@ -290,11 +365,19 @@ public sealed class FoulbornCreatorTab : ITabPage
     // The modifier in the box, if any; the one the server is reading a new text of.
     private DraftMod? _editing, _customEdit;
 
-    /// <summary>A modifier clicked in the preview goes in the box, to change it; clicked again, it is let go.</summary>
+    /// <summary>A modifier clicked in the preview goes in the box, to change it; clicked again, it is let go. A Crucible one
+    /// opens its slot instead.</summary>
     private void EditMod(int index, string text)
     {
-        if (!_draft.Free) return;
-        if (_previewMods.ElementAtOrDefault(index) is not { } mod || !_draft.Mods.Contains(mod)) return;
+        if (_previewMods.ElementAtOrDefault(index) is not { } mod) return;
+        if (mod.IsCrucible)
+        {
+            OpenView(crucible: true);
+            _crucible?.Open(mod.Slot);
+            return;
+        }
+        if (!_draft.Free || !_draft.Mods.Contains(mod)) return;
+        if (_onCrucible) OpenView(crucible: false);
         if (ReferenceEquals(mod, _editing))
         {
             StopEdit();
@@ -414,6 +497,8 @@ public sealed class FoulbornCreatorTab : ITabPage
         if (itemLevel == _draft.ItemLevel && quality == _draft.Quality) return;
         _draft.ItemLevel = itemLevel;
         _draft.Quality = quality;
+        int emptied = _draft.DropCrucibleAboveLevel();
+        if (emptied > 0) Say($"Item level {itemLevel}:{Emptied(emptied)}", Theme.Warning);
         DraftChanged();
     }
 
@@ -758,6 +843,8 @@ public sealed class FoulbornCreatorTab : ITabPage
         }
         _browser?.SetDraft(_draft, newItem);
         _editor?.SetDraft(_draft);
+        _crucible?.SetDraft(_draft, newItem);
+        ShowView();
         _preview?.ShowDraft(_draft);
         ShowProgress();
         if (newItem) _generateResult?.Hide();
@@ -770,6 +857,8 @@ public sealed class FoulbornCreatorTab : ITabPage
         if (_editing is { } editing && !_draft.Mods.Contains(editing)) StopEdit();
         _editor?.ShowRows(_editor.Selected);
         _browser?.Refresh();
+        _crucible?.Refresh();
+        ShowView();
         _preview?.ShowDraft(_draft);
         ShowProgress();
         _generateResult?.Hide();
@@ -797,10 +886,14 @@ public sealed class FoulbornCreatorTab : ITabPage
         }
         else
         {
-            _preview.ShowErrors(response.Errors.Count > 0 ? response.Errors : [response.Message]);
-            _preview.Status(response.Message, Theme.Error);
+            _previewMods = _askedMods;
+            _preview.ShowErrors(Reasons(response, _askedMods), _askedMods);
+            _preview.Status(RefusedItem.Worded(response.Message, _askedMods), Theme.Error);
         }
     }
+
+    private static IReadOnlyList<string> Reasons(FbBuildResponse response, IReadOnlyList<DraftMod> mods) =>
+        [.. (response.Errors.Count > 0 ? response.Errors : [response.Message]).Select(e => RefusedItem.Worded(e, mods))];
 
     private void Generate()
     {
@@ -837,10 +930,14 @@ public sealed class FoulbornCreatorTab : ITabPage
         }
         else
         {
-            string reason = response.Errors.Count > 1 ? $"{response.Message}" : response.Message;
+            string reason = RefusedItem.Worded(response.Message, _madeMods);
             Say(reason, Theme.Error);
             _generateResult?.Show(false, reason);
-            if (response.Errors.Count > 0 && response.Preview is null) _preview?.ShowErrors(response.Errors);
+            if (response.Errors.Count > 0 && response.Preview is null)
+            {
+                _previewMods = _madeMods;
+                _preview?.ShowErrors(Reasons(response, _madeMods), _madeMods);
+            }
             _context.Game.Toasts.Show("Item Creator", reason, ToastSeverity.Error);
         }
     }
@@ -913,15 +1010,18 @@ public sealed class FoulbornCreatorTab : ITabPage
         _client.PreviewReceived -= OnPreview;
         _client.GenerateCompleted -= OnGenerated;
         if (_browser is not null) _keptBrowser = _browser.Current;
+        if (_crucible is not null) _keptCrucible = _crucible.Current;
         _source?.Dispose();
         _browser?.Dispose();
         _editor?.Dispose();
+        _crucible?.Dispose();
         _preview?.Dispose();
         _popup?.Dispose();
         _popup = null;
         _source = null;
         _browser = null;
         _editor = null;
+        _crucible = null;
         _preview = null;
         _presets = null;
         if (ReferenceEquals(UiBits.Tips, _tips)) UiBits.Tips = null;

@@ -37,11 +37,12 @@ public static partial class ModTextMatcher
         private readonly Dictionary<string, List<string>> _wordsOf = new(StringComparer.Ordinal);
         private readonly HashSet<string> _vocabulary = new(StringComparer.Ordinal);
 
-        public Index(IEnumerable<FbModInfo> mods, Func<FbModInfo, IReadOnlyList<int>, IReadOnlyList<string>> word)
+        /// <param name="scaling">Take the modifiers with a stat free mode refuses too (Crucible ones keep their values).</param>
+        public Index(IEnumerable<FbModInfo> mods, Func<FbModInfo, IReadOnlyList<int>, IReadOnlyList<string>> word, bool scaling = false)
         {
             foreach (var mod in mods)
             {
-                if (mod.Lines.Count == 0 || mod.Stats.Any(s => FoulbornProtocol.IsScalingStat(s.Stat))) continue;
+                if (mod.Lines.Count == 0 || (!scaling && mod.Stats.Any(s => FoulbornProtocol.IsScalingStat(s.Stat)))) continue;
                 var templates = mod.Lines.Select(l => Parse(l).Template).ToList();
                 string whole = string.Join('\n', templates);
                 if (!_whole.TryGetValue(whole, out var list))
@@ -95,12 +96,13 @@ public static partial class ModTextMatcher
     /// <param name="Word">A modifier's lines at given values.</param>
     /// <param name="Carriers">Free mode, a line no modifier words alone: the modifiers that have its stats
     /// (<see cref="StatCarriers"/>), or null.</param>
+    /// <param name="Crucible">Every Crucible modifier, and the ids of those the item can have by the rules.</param>
     public sealed record Scope(IReadOnlyList<IReadOnlyList<(string Pool, IReadOnlyList<FbModInfo> Mods)>> Groups,
         IReadOnlyList<FbModInfo> AnyMods, Func<FbModInfo, IReadOnlyList<int>, IReadOnlyList<string>> Word, bool Free,
-        StatCarriers? Carriers = null);
+        StatCarriers? Carriers = null, Func<(IReadOnlyList<FbModInfo> All, IReadOnlySet<string> Fitting)>? Crucible = null);
 
     // The all-modifiers list is made once per league, so its index is too.
-    private static readonly ConditionalWeakTable<IReadOnlyList<FbModInfo>, Index> AnyIndexes = new();
+    private static readonly ConditionalWeakTable<IReadOnlyList<FbModInfo>, Index> AnyIndexes = new(), CrucibleIndexes = new();
 
     public static IReadOnlyList<FbTextMod> Match(IReadOnlyList<string> lines, Scope scope)
     {
@@ -108,7 +110,9 @@ public static partial class ModTextMatcher
         var groups = scope.Groups.Select(g => g.Select(p => (p.Pool, Index: new Index(p.Mods, scope.Word))).ToList()).ToList();
         var own = new Index(scope.Groups.SelectMany(g => g).SelectMany(p => p.Mods), scope.Word);
         var search = scope.Free ? any : own;
-        Func<string, bool> known = t => own.Find(t).Count > 0 || any.Find(t).Count > 0;
+        var (nodes, fitting) = scope.Crucible is { } readNodes && lines.Any(l => ModTextLines.TagOf(l) == ModTextLines.Crucible) ? readNodes() : ([], new HashSet<string>());
+        var crucible = nodes.Count > 0 ? CrucibleIndexes.GetValue(nodes, l => new Index(l, scope.Word, scaling: true)) : null;
+        Func<string, bool> known = t => crucible?.Find(t).Count > 0 || own.Find(t).Count > 0 || any.Find(t).Count > 0;
         var parsed = new List<(string Text, string Tag, Parsed Read)>();
         foreach (string l in lines)
         {
@@ -139,7 +143,7 @@ public static partial class ModTextMatcher
         {
             var single = One(parsed[at].Text, parsed[at].Tag, parsed[at].Read);
             (FbTextMod, int)? failed = null;
-            for (int n = Math.Min(Math.Max(own.MaxLines, any.MaxLines), parsed.Count - at); n > 1; n--)
+            for (int n = Math.Min(Math.Max(crucible?.MaxLines ?? 1, Math.Max(own.MaxLines, any.MaxLines)), parsed.Count - at); n > 1; n--)
             {
                 var run = parsed.Skip(at).Take(n).ToList();
                 var whole = Join(run);
@@ -151,7 +155,17 @@ public static partial class ModTextMatcher
             return single.Candidates.Count == 0 && failed is { } f ? f : (single, 1);
         }
 
-        FbTextMod One(string line, string tag, Parsed wanted) => scope.Free ? FreeMod(line, tag, wanted) : RuledMod(line, tag, wanted);
+        FbTextMod One(string line, string tag, Parsed wanted) => tag == ModTextLines.Crucible ? CrucibleMod(line, wanted) : scope.Free ? FreeMod(line, tag, wanted) : RuledMod(line, tag, wanted);
+
+        // A Crucible modifier keeps its own values; one the item can have by the rules comes first.
+        FbTextMod CrucibleMod(string line, Parsed wanted)
+        {
+            if (crucible is null) return new FbTextMod(line, [], "The game data has no Crucible modifiers.", []);
+            var found = crucible.Find(wanted.Template).OrderBy(m => fitting.Contains(m.Id) ? 0 : 1)
+                .Select(m => (Mod: m, Values: Solve(m, wanted, scope.Word))).Where(x => x.Values is { } v && Outside(x.Mod, v) == 0)
+                .Select(x => new FbTextCandidate(FoulbornPool.AnyCrucible, x.Mod, x.Values!)).Take(MaxCandidates).ToList();
+            return found.Count > 0 ? new FbTextMod(line, found, null, []) : Unknown(line, wanted, crucible);
+        }
 
         FbTextMod FreeMod(string line, string tag, Parsed wanted)
         {
