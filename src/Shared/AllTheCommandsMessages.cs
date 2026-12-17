@@ -39,6 +39,9 @@ public static class AllTheCommandsProtocol
     /// <summary>This mod's own command that earns every Atlas passive point source (maps, Books of Skill, Maven).</summary>
     public const string AtlasAllCommand = "atlas_all";
 
+    /// <summary>This mod's own command that opens doors as the character comes near.</summary>
+    public const string AutoDoorsCommand = "auto_doors";
+
     /// <summary>Longest argument string the server accepts for one command (room for a pasted item JSON).</summary>
     public const int MaxArgumentsLength = 1024;
 
