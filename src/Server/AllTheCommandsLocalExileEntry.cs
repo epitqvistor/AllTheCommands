@@ -31,6 +31,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
     private IDisposable? _atlasAll;
     private IDisposable? _autoDoors;
     private IDisposable? _shroudWalker;
+    private IDisposable? _campaignReset;
     private IDisposable? _customStatRows;
 
     public void Load(IModContext mod)
@@ -70,15 +71,16 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         _serverMod.Attach();
 
         // This mod's own chat commands, listed in the window with every other (VoidstonesGatewayCommand.cs,
-        // AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, ShroudWalkerGatewayCommand.cs).
+        // AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, ShroudWalkerGatewayCommand.cs, CampaignResetGatewayCommand.cs).
         // Typed or run from the window, they follow the window's rules: only with enabled on, and only for a player whose
-        // chat command table passes ServerAccess (Handler.Voidstones, Handler.AtlasAll, Handler.AutoDoors, Handler.ShroudWalker).
+        // chat command table passes ServerAccess (Handler.Voidstones, Handler.AtlasAll, Handler.AutoDoors, Handler.ShroudWalker, Handler.WaypointsReset, Handler.QuestsReset).
         if (settings.Enabled)
         {
             _voidstones = VoidstonesGatewayCommand.Register(mod.Manifest.Id, access);
             _atlasAll = AtlasAllGatewayCommand.Register(mod.Manifest.Id, access);
             _autoDoors = AutoDoorsGatewayCommand.Register(mod.Manifest.Id, access, mod.Log);
             _shroudWalker = ShroudWalkerGatewayCommand.Register(mod.Manifest.Id, access, mod.Log);
+            _campaignReset = CampaignResetGatewayCommand.Register(mod.Manifest.Id, access);
         }
 
         // The Mods rows the client half appends for stats no stock row carries (CustomStatRowsGatewayHost.cs), before the
@@ -107,6 +109,8 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
     {
         _shroudWalker?.Dispose();
         _shroudWalker = null;
+        _campaignReset?.Dispose();
+        _campaignReset = null;
         _autoDoors?.Dispose();
         _autoDoors = null;
         _atlasAll?.Dispose();
