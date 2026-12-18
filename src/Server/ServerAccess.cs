@@ -5,12 +5,12 @@ namespace DualMod.AllTheCommands.Server;
 
 /// <summary>Every request handler of the server half, named after its request record (<c>FbBuildRequest</c> is
 /// <see cref="FbBuild"/>), plus <see cref="FbBuildFree"/>, a free-mode build, and this mod's own chat commands
-/// (<see cref="Voidstones"/>, <see cref="AtlasAll"/>, <see cref="AutoDoors"/>), typed or run from the window.</summary>
+/// (<see cref="Voidstones"/>, <see cref="AtlasAll"/>, <see cref="AutoDoors"/>, <see cref="ShroudWalker"/>), typed or run from the window.</summary>
 public enum Handler
 {
     Catalog, Values, Execute, Rolls, RollsBuild,
     FbClasses, FbBases, FbUniques, FbBaseDetail, FbUniqueDetail, FbMods, FbModLookup, FbModText, FbHeldItem, FbImport, FbBuild, FbBuildFree,
-    Voidstones, AtlasAll, AutoDoors,
+    Voidstones, AtlasAll, AutoDoors, ShroudWalker,
 }
 
 /// <summary>
@@ -32,7 +32,7 @@ public sealed class ServerAccess(ICommandHost host, bool enabled = true, Action<
     /// gives an item as composed. Reading the Item Creator's and the roll editor's data needs /item, as they exist only
     /// to make items. /voidstones gives items, so it needs /item; /atlas_all sets saved quest flags and completes the
     /// Atlas, a GM action with no chat command of its own, so it needs /item too, as the window's other GM actions;
-    /// /auto_doors likewise.</summary>
+    /// /auto_doors and /shroud_walker likewise.</summary>
     public static readonly IReadOnlyDictionary<Handler, string> Commands = new Dictionary<Handler, string>
     {
         [Handler.Catalog] = OwnTable,
@@ -55,6 +55,7 @@ public sealed class ServerAccess(ICommandHost host, bool enabled = true, Action<
         [Handler.Voidstones] = "item",
         [Handler.AtlasAll] = "item",
         [Handler.AutoDoors] = "item",
+        [Handler.ShroudWalker] = "item",
     }.ToFrozenDictionary();
 
     /// <summary>Why nobody may use the window: the server's <c>enabled</c> setting is off. Null when it is on.</summary>

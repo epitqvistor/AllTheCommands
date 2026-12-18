@@ -47,7 +47,8 @@ public static class CommandCatalog
     private static readonly Dictionary<string, CommandMeta> Meta = new(StringComparer.OrdinalIgnoreCase)
     {
         // ---- Custom commands ----
-        // This mod's own (AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, VoidstonesGatewayCommand.cs on the server).
+        // This mod's own (AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, ShroudWalkerGatewayCommand.cs,
+        // VoidstonesGatewayCommand.cs on the server).
         [AllTheCommandsProtocol.AtlasAllCommand] = new(Custom, "Complete All Atlas Points")
         {
             Description = "Completes every Atlas map, the Atlas Books of Skill and the Maven Invitations, with all their Atlas passive points, saved.",
@@ -56,6 +57,11 @@ public static class CommandCatalog
         [AllTheCommandsProtocol.AutoDoorsCommand] = new(Custom, "Auto Open Doors")
         {
             Description = "Campaign doors and smashable barriers open as you come near, without a click. Kept across areas until the server restarts.",
+            Params = [ParamSpec.OptionalChoice("State", "Toggle", "on", "off")],
+        },
+        [AllTheCommandsProtocol.ShroudWalkerCommand] = new(Custom, "Headhunter Shroud Walker")
+        {
+            Description = "Off: a Shroud Walker stolen with Headhunter no longer teleports you or leaves smoke. Other stolen modifiers still work.",
             Params = [ParamSpec.OptionalChoice("State", "Toggle", "on", "off")],
         },
         [AllTheCommandsProtocol.VoidstonesCommand] = new(Custom, "Give Voidstones")

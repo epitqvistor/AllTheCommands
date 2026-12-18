@@ -80,9 +80,18 @@ public sealed partial class CommandCatalogTests
     }
 
     [Fact]
+    public void Shroud_walker_is_a_custom_toggle()
+    {
+        CommandEntry entry = CommandCatalog.Describe(new CommandInfo("shroud_walker", "/shroud_walker [on | off]", []));
+        Assert.Equal("Headhunter Shroud Walker", entry.Title);
+        Assert.Equal(CommandCatalog.Custom, entry.Category);
+        Assert.True(Assert.Single(entry.Params).Optional);
+    }
+
+    [Fact]
     public void Custom_commands_have_their_own_section_listed_first()
     {
-        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.VoidstonesCommand, "alllabs"];
+        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, "alllabs"];
         Assert.Equal(own.Order(), CommandCatalog.DescribedNames
             .Where(n => CommandCatalog.Describe(new CommandInfo(n, "/" + n, [])).Category == CommandCatalog.Custom).Order());
         Assert.Equal("Custom commands", CommandCatalog.CategoryOrder[0]);
@@ -175,7 +184,7 @@ public sealed partial class CommandCatalogTests
     [
         "save_character", "save_stash", "load_saves", "clear_stash", "fill_stash", "add_tab", "remove_tab", "make_characters",
         "alllabs", "ec", "letrade", "pob", "vfscarabs", "zoom", AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.AtlasAllCommand,
-        AllTheCommandsProtocol.AutoDoorsCommand,
+        AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand,
     ];
 
     /// <summary>Every hand-described name is a command something really registers: gm-commands (checked against a
