@@ -19,9 +19,11 @@
     <Compile Include="..\..\src\Server\VoidstonesGatewayCommand.cs" Link="VoidstonesGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\AtlasAllGatewayCommand.cs" Link="AtlasAllGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\AutoDoorsGatewayCommand.cs" Link="AutoDoorsGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\ShroudWalkerGatewayCommand.cs" Link="ShroudWalkerGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CustomStatRowsGatewayHost.cs" Link="CustomStatRowsGatewayHost.cs" />
     <Compile Include="EditTests.cs" />
     <Compile Include="AutoDoorsTests.cs" />
+    <Compile Include="ShroudWalkerTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -39,6 +41,7 @@
     <Reference Include="GameServer.Gateway"><HintPath>$(LocalExileGatewayBin)\GameServer.Gateway.dll</HintPath></Reference>
     <Reference Include="GameServer.Modding"><HintPath>$(LocalExileGatewayBin)\GameServer.Modding.dll</HintPath></Reference>
     <Reference Include="game"><HintPath>$(LocalExileGameDll)</HintPath></Reference>
+    <Reference Include="uniquebelts"><HintPath>$(LocalExileGameDll)\..\..\..\Item\UniqueBelts\bin\uniquebelts.dll</HintPath></Reference>
     <Reference Include="GameServer.Core"><HintPath>$(LocalExileGatewayBin)\GameServer.Core.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

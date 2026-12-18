@@ -42,6 +42,9 @@ public static class AllTheCommandsProtocol
     /// <summary>This mod's own command that opens doors as the character comes near.</summary>
     public const string AutoDoorsCommand = "auto_doors";
 
+    /// <summary>This mod's own command that turns off the ambush of Headhunter's stolen Shroud Walker.</summary>
+    public const string ShroudWalkerCommand = "shroud_walker";
+
     /// <summary>Longest argument string the server accepts for one command (room for a pasted item JSON).</summary>
     public const int MaxArgumentsLength = 1024;
 
