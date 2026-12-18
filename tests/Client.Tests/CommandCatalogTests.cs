@@ -88,10 +88,25 @@ public sealed partial class CommandCatalogTests
         Assert.True(Assert.Single(entry.Params).Optional);
     }
 
+    [Theory]
+    [InlineData("waypoints_reset", "Reset Waypoints to Act", 1)]
+    [InlineData("quests_reset", "Reset Quests to Act", 0)]
+    public void Campaign_resets_take_an_act_and_ask_first(string name, string title, int min)
+    {
+        CommandEntry entry = CommandCatalog.Describe(new CommandInfo(name, "/" + name + " <act>", []));
+        Assert.Equal(title, entry.Title);
+        Assert.Equal(CommandCatalog.Custom, entry.Category);
+        Assert.True(entry.Destructive);
+        ParamSpec act = Assert.Single(entry.Params);
+        Assert.False(act.Optional);
+        Assert.Equal(min, act.Min);
+        Assert.Equal(10, act.Max);
+    }
+
     [Fact]
     public void Custom_commands_have_their_own_section_listed_first()
     {
-        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, "alllabs"];
+        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.WaypointsResetCommand, AllTheCommandsProtocol.QuestsResetCommand, "alllabs"];
         Assert.Equal(own.Order(), CommandCatalog.DescribedNames
             .Where(n => CommandCatalog.Describe(new CommandInfo(n, "/" + n, [])).Category == CommandCatalog.Custom).Order());
         Assert.Equal("Custom commands", CommandCatalog.CategoryOrder[0]);
@@ -184,7 +199,8 @@ public sealed partial class CommandCatalogTests
     [
         "save_character", "save_stash", "load_saves", "clear_stash", "fill_stash", "add_tab", "remove_tab", "make_characters",
         "alllabs", "ec", "letrade", "pob", "vfscarabs", "zoom", AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.AtlasAllCommand,
-        AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand,
+        AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.WaypointsResetCommand,
+        AllTheCommandsProtocol.QuestsResetCommand,
     ];
 
     /// <summary>Every hand-described name is a command something really registers: gm-commands (checked against a

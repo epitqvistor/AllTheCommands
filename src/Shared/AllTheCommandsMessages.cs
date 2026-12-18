@@ -45,6 +45,12 @@ public static class AllTheCommandsProtocol
     /// <summary>This mod's own command that turns off the ambush of Headhunter's stolen Shroud Walker.</summary>
     public const string ShroudWalkerCommand = "shroud_walker";
 
+    /// <summary>This mod's own command that keeps only the waypoints of the acts up to one.</summary>
+    public const string WaypointsResetCommand = "waypoints_reset";
+
+    /// <summary>This mod's own command that clears the campaign quest flags of the acts after one.</summary>
+    public const string QuestsResetCommand = "quests_reset";
+
     /// <summary>Longest argument string the server accepts for one command (room for a pasted item JSON).</summary>
     public const int MaxArgumentsLength = 1024;
 

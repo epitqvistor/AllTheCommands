@@ -48,7 +48,7 @@ public static class CommandCatalog
     {
         // ---- Custom commands ----
         // This mod's own (AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, ShroudWalkerGatewayCommand.cs,
-        // VoidstonesGatewayCommand.cs on the server).
+        // CampaignResetGatewayCommand.cs, VoidstonesGatewayCommand.cs on the server).
         [AllTheCommandsProtocol.AtlasAllCommand] = new(Custom, "Complete All Atlas Points")
         {
             Description = "Completes every Atlas map, the Atlas Books of Skill and the Maven Invitations, with all their Atlas passive points, saved.",
@@ -63,6 +63,18 @@ public static class CommandCatalog
         {
             Description = "Off: a Shroud Walker stolen with Headhunter no longer teleports you or leaves smoke. Other stolen modifiers still work.",
             Params = [ParamSpec.OptionalChoice("State", "Toggle", "on", "off")],
+        },
+        [AllTheCommandsProtocol.WaypointsResetCommand] = new(Custom, "Reset Waypoints to Act")
+        {
+            Description = "Keeps only the waypoints and visited areas of the acts up to this one, saved. Change area afterwards.",
+            Params = [ParamSpec.Number("Act", min: 1, max: 10)],
+            Destructive = true,
+        },
+        [AllTheCommandsProtocol.QuestsResetCommand] = new(Custom, "Reset Quests to Act")
+        {
+            Description = "Clears the campaign quests of the acts after this one, 0 all of them, saved. Change area afterwards.",
+            Params = [ParamSpec.Number("Act", min: 0, max: 10)],
+            Destructive = true,
         },
         [AllTheCommandsProtocol.VoidstonesCommand] = new(Custom, "Give Voidstones")
         {

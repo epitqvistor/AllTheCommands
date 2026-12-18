@@ -21,6 +21,7 @@
     <Compile Include="..\..\src\Server\AtlasAllGatewayCommand.cs" Link="AtlasAllGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\AutoDoorsGatewayCommand.cs" Link="AutoDoorsGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\ShroudWalkerGatewayCommand.cs" Link="ShroudWalkerGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\CampaignResetGatewayCommand.cs" Link="CampaignResetGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CustomStatRowsGatewayHost.cs" Link="CustomStatRowsGatewayHost.cs" />
   </ItemGroup>
   <ItemGroup>
