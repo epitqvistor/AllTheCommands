@@ -51,6 +51,9 @@ public static class AllTheCommandsProtocol
     /// <summary>This mod's own command that clears the campaign quest flags of the acts after one.</summary>
     public const string QuestsResetCommand = "quests_reset";
 
+    /// <summary>This mod's own command that unlocks the crafting bench recipes of the campaign (or every one).</summary>
+    public const string RecipesUnlockCommand = "recipes_unlock";
+
     /// <summary>Longest argument string the server accepts for one command (room for a pasted item JSON).</summary>
     public const int MaxArgumentsLength = 1024;
 

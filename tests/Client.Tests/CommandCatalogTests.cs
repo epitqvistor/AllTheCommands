@@ -104,9 +104,21 @@ public sealed partial class CommandCatalogTests
     }
 
     [Fact]
+    public void Recipe_unlock_takes_an_optional_scope()
+    {
+        CommandEntry entry = CommandCatalog.Describe(new CommandInfo("recipes_unlock", "/recipes_unlock [campaign | all]", []));
+        Assert.Equal("Unlock Crafting Recipes", entry.Title);
+        Assert.Equal(CommandCatalog.Custom, entry.Category);
+        Assert.False(entry.Destructive);
+        ParamSpec scope = Assert.Single(entry.Params);
+        Assert.True(scope.Optional);
+        Assert.Equal(["", "all"], scope.Choices.Select(o => o.Token));
+    }
+
+    [Fact]
     public void Custom_commands_have_their_own_section_listed_first()
     {
-        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.WaypointsResetCommand, AllTheCommandsProtocol.QuestsResetCommand, "alllabs"];
+        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.WaypointsResetCommand, AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand, "alllabs"];
         Assert.Equal(own.Order(), CommandCatalog.DescribedNames
             .Where(n => CommandCatalog.Describe(new CommandInfo(n, "/" + n, [])).Category == CommandCatalog.Custom).Order());
         Assert.Equal("Custom commands", CommandCatalog.CategoryOrder[0]);
@@ -200,7 +212,7 @@ public sealed partial class CommandCatalogTests
         "save_character", "save_stash", "load_saves", "clear_stash", "fill_stash", "add_tab", "remove_tab", "make_characters",
         "alllabs", "ec", "letrade", "pob", "vfscarabs", "zoom", AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.AtlasAllCommand,
         AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.WaypointsResetCommand,
-        AllTheCommandsProtocol.QuestsResetCommand,
+        AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand,
     ];
 
     /// <summary>Every hand-described name is a command something really registers: gm-commands (checked against a
