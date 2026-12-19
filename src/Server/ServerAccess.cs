@@ -5,12 +5,12 @@ namespace DualMod.AllTheCommands.Server;
 
 /// <summary>Every request handler of the server half, named after its request record (<c>FbBuildRequest</c> is
 /// <see cref="FbBuild"/>), plus <see cref="FbBuildFree"/>, a free-mode build, and this mod's own chat commands
-/// (<see cref="Voidstones"/>, <see cref="AtlasAll"/>, <see cref="AutoDoors"/>, <see cref="ShroudWalker"/>, <see cref="WaypointsReset"/>, <see cref="QuestsReset"/>), typed or run from the window.</summary>
+/// (<see cref="Voidstones"/>, <see cref="AtlasAll"/>, <see cref="AutoDoors"/>, <see cref="ShroudWalker"/>, <see cref="WaypointsReset"/>, <see cref="QuestsReset"/>, <see cref="RecipesUnlock"/>), typed or run from the window.</summary>
 public enum Handler
 {
     Catalog, Values, Execute, Rolls, RollsBuild,
     FbClasses, FbBases, FbUniques, FbBaseDetail, FbUniqueDetail, FbMods, FbModLookup, FbModText, FbHeldItem, FbImport, FbBuild, FbBuildFree,
-    Voidstones, AtlasAll, AutoDoors, ShroudWalker, WaypointsReset, QuestsReset,
+    Voidstones, AtlasAll, AutoDoors, ShroudWalker, WaypointsReset, QuestsReset, RecipesUnlock,
 }
 
 /// <summary>
@@ -58,6 +58,7 @@ public sealed class ServerAccess(ICommandHost host, bool enabled = true, Action<
         [Handler.ShroudWalker] = "item",
         [Handler.WaypointsReset] = "item",
         [Handler.QuestsReset] = "item",
+        [Handler.RecipesUnlock] = "item",
     }.ToFrozenDictionary();
 
     /// <summary>Why nobody may use the window: the server's <c>enabled</c> setting is off. Null when it is on.</summary>

@@ -48,7 +48,7 @@ public static class CommandCatalog
     {
         // ---- Custom commands ----
         // This mod's own (AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, ShroudWalkerGatewayCommand.cs,
-        // CampaignResetGatewayCommand.cs, VoidstonesGatewayCommand.cs on the server).
+        // CampaignResetGatewayCommand.cs, RecipeUnlockGatewayCommand.cs, VoidstonesGatewayCommand.cs on the server).
         [AllTheCommandsProtocol.AtlasAllCommand] = new(Custom, "Complete All Atlas Points")
         {
             Description = "Completes every Atlas map, the Atlas Books of Skill and the Maven Invitations, with all their Atlas passive points, saved.",
@@ -75,6 +75,11 @@ public static class CommandCatalog
             Description = "Clears the campaign quests of the acts after this one, 0 all of them, saved. Change area afterwards.",
             Params = [ParamSpec.Number("Act", min: 0, max: 10)],
             Destructive = true,
+        },
+        [AllTheCommandsProtocol.RecipesUnlockCommand] = new(Custom, "Unlock Crafting Recipes")
+        {
+            Description = "Unlocks the crafting bench recipes found in the campaign; All also the Labyrinth and map ones. Saved for the league.",
+            Params = [ParamSpec.OptionalChoice("Recipes", "Campaign", "all")],
         },
         [AllTheCommandsProtocol.VoidstonesCommand] = new(Custom, "Give Voidstones")
         {
