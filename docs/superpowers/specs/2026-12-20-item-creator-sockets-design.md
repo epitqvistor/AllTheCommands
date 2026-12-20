@@ -47,7 +47,7 @@ a free-mode spec (`FoulbornSpec.Sockets`, "RRGB BB"), but only item codes, prese
 
 ### Release
 
-- Version 2.17.0, CHANGELOG entry, README's free-mode paragraph and the "sockets are limited to what the base holds"
+- Version 2.17.0 (mod.json, mods.json, README; the repo has no CHANGELOG), README's free-mode paragraph and the "sockets are limited to what the base holds"
   line updated.
 - Tests: `FreeSockets` cases (6 on gloves and on a wand accepted, 7 refused, a ring refused, held layout kept); a
   client layout test that `sockets_box` exists in both .ui files.
