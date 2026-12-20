@@ -123,6 +123,9 @@ public sealed class ItemPreviewPanel : IDisposable
         _socketsGroup = layout.Find<IUiControl>("sockets_group");
         _sockets = new PolledTextBox(layout.Require<ITextBox>("sockets_box"), SocketInput.MaxLength, delay: 0.8f);
         _sockets.Settled += _ => ApplySockets();
+        // What the letters mean (A abyssal, D delve) and how to link them, on the row's caption and hint.
+        foreach (string id in new[] { "sockets_caption", "sockets_hint" })
+            if (layout.Find<IUiControl>(id) is { } part) _tooltips.Add(PanelTooltip.Attach(part, () => SocketInput.Help));
         _rarity = new DropList(layout, "rarity_host", popup, WindowLayout.Current.PreviewHalf, Rarities);
         _rarity.SelectionChanged += _ =>
         {

@@ -1,3 +1,6 @@
+using DualMod.AllTheCommands.Client.Ui;
+using LocalExile.Client.Sdk.Engine;
+
 namespace DualMod.AllTheCommands.Client.Foulborn;
 
 /// <summary>
@@ -11,6 +14,22 @@ public static class SocketInput
     public const int MaxLength = 17;
 
     private const int Most = 6;
+
+    /// <summary>What the Sockets row shows when hovered: the letters, how to link them, and the limits.</summary>
+    public static TooltipContent Help { get; } = new("Sockets",
+    [
+        new TooltipSection(
+        [
+            new TooltipLine("R G B W: red, green, blue and white sockets", Theme.Text),
+            new TooltipLine("A: abyssal socket, for an abyss jewel", Theme.Text),
+            new TooltipLine("D: delve socket, for a resonator", Theme.Text),
+        ]),
+        new TooltipSection(
+        [
+            new TooltipLine("Letters in one word are linked: RRGB BB is a 4-link and a 2-link, A A two abyssal sockets.", Theme.Text),
+            new TooltipLine("Empty keeps the base's own sockets. Any base that has sockets takes at most 6; a belt or a ring keeps only what the game gives it (Darkness Enthroned's two abyssal ones).", Theme.TextMuted),
+        ]),
+    ]);
 
     /// <summary>The layout ("" for an empty box: the base's own sockets), or null and why not.</summary>
     public static string? Read(string text, out string? error)

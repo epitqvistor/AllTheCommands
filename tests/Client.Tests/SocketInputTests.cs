@@ -1,4 +1,5 @@
 using DualMod.AllTheCommands.Client.Foulborn;
+using DualMod.AllTheCommands.Client.Ui;
 using Xunit;
 
 namespace AllTheCommands.Client.Tests;
@@ -53,5 +54,19 @@ public sealed class SocketInputTests
         Assert.True(shown.Changed("RRGB"));
         Assert.False(shown.Changed("RRGB"));
         Assert.True(shown.Changed(""));
+    }
+
+    [Fact]
+    public void The_hover_help_names_every_letter_and_how_to_link()
+    {
+        var help = SocketInput.Help;
+        string all = string.Join("\n", help.Sections.SelectMany(s => s.Lines).Select(l => l.Text));
+        Assert.Equal("Sockets", help.Title);
+        Assert.Contains("A: abyssal socket", all);
+        Assert.Contains("D: delve socket", all);
+        Assert.Contains("RRGB BB", all);
+        Assert.Contains("A A", all);
+        Assert.Contains("at most 6", all);
+        Assert.True(PanelTooltip.Layout(help).Count <= PanelTooltip.MaxLines);
     }
 }
