@@ -33,6 +33,8 @@ public sealed class ItemPreviewPanel : IDisposable
     private readonly PolledTextBox _itemLevel, _quality, _sockets;
     /// <summary>Free mode: the Sockets row's caption, box, box border and hint (gen_ui.py).</summary>
     private readonly List<IUiControl> _socketsRow = [];
+    /// <summary>The Sockets row's Info is shown over the item card.</summary>
+    private bool _socketsInfo;
     private readonly ShownValue _shownSockets = new();
     private readonly DropList _rarity;
     private readonly IUiControl? _rarityHost;
@@ -120,13 +122,10 @@ public sealed class ItemPreviewPanel : IDisposable
         _quality = new PolledTextBox(layout.Require<ITextBox>("quality_box"), 2, delay: 0.8f);
         _itemLevel.Settled += _ => ApplyProperties();
         _quality.Settled += _ => ApplyProperties();
-        foreach (string id in new[] { "sockets_caption", "sockets_box", "sockets_box_edge", "sockets_hint" })
+        foreach (string id in new[] { "sockets_caption", "sockets_box", "sockets_box_edge", "sockets_info_button" })
             if (layout.Find<IUiControl>(id) is { } part) _socketsRow.Add(part);
         _sockets = new PolledTextBox(layout.Require<ITextBox>("sockets_box"), SocketInput.MaxLength, delay: 0.8f);
         _sockets.Settled += _ => ApplySockets();
-        // What the letters mean (A abyssal, D delve) and how to link them, on the row's caption and hint.
-        foreach (string id in new[] { "sockets_caption", "sockets_hint" })
-            if (layout.Find<IUiControl>(id) is { } part) _tooltips.Add(PanelTooltip.Attach(part, () => SocketInput.Help));
         _rarity = new DropList(layout, "rarity_host", popup, WindowLayout.Current.PreviewHalf, Rarities);
         _rarity.SelectionChanged += _ =>
         {
@@ -143,6 +142,7 @@ public sealed class ItemPreviewPanel : IDisposable
         On("corrupt_button", () => CorruptToggled?.Invoke());
         On("volatile_button", () => VolatileToggled?.Invoke());
         On("vestigial_button", () => VestigialToggled?.Invoke());
+        On("sockets_info_button", ToggleSocketsInfo);
         On("code_import_button", () => ImportClicked?.Invoke());
         On("code_export_button", () => ExportClicked?.Invoke());
         On("code_held_button", () => HeldClicked?.Invoke());
@@ -274,12 +274,31 @@ public sealed class ItemPreviewPanel : IDisposable
         }
     }
 
+    /// <summary>Info on the Sockets row: what the letters mean and how to link them, over the item card, until it is
+    /// clicked again or the typed modifiers' result takes the place.</summary>
+    private void ToggleSocketsInfo()
+    {
+        bool show = !_socketsInfo;
+        _notes.Clear();
+        _socketsInfo = show;
+        if (show)
+        {
+            _notes.Add((new ListRow(SocketInput.Help.Title, Theme.Gold, Header: true, Selectable: false), null));
+            foreach (TooltipLine line in SocketInput.Help.Sections.SelectMany(s => s.Lines))
+                foreach (string part in Wrap(line.Text, narrow: true))
+                    _notes.Add((new ListRow(part, line.Color ?? Theme.Text, Selectable: false), null));
+            _notes.Add((Divider, null));
+        }
+        Render();
+    }
+
     /// <summary>What became of the typed modifiers: a line over the box, and over the item each one not added, with why
     /// and what may have been meant (clicking that puts it in the box).</summary>
     public void CustomResult(string text, string colour, IReadOnlyList<FbTextMod> problems)
     {
         Caption(text, colour);
         _notes.Clear();
+        _socketsInfo = false;
         foreach (FbTextMod p in problems)
         {
             foreach (string part in Wrap($"{p.Line}: {p.Problem}", narrow: true))

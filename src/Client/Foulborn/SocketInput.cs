@@ -15,7 +15,7 @@ public static class SocketInput
 
     private const int Most = 6;
 
-    /// <summary>What the Sockets row shows when hovered: the letters, how to link them, and the limits.</summary>
+    /// <summary>What the Sockets row's Info shows over the item: the letters, how to link them, and the limits.</summary>
     public static TooltipContent Help { get; } = new("Sockets",
     [
         new TooltipSection(

@@ -575,8 +575,10 @@ def item_tab(W, S, P, suffix):
             # props_group moves up for them (ItemCardFlow.PropertiesTop, SocketsTop).
             # Loose, as the Vestigial button is: the game did not report the children of a hidden frame under the mouse.
             label('sockets_caption', 24, 794, 146, 46, 'Sockets', hidden=True)
-            textbox('sockets_box', 24 + 150, 794, 220, 46, hidden=True)
-            label('sockets_hint', 24 + 384, 794, I - 384, 46, 'e.g. RRGB BB', SMALL, MUTED, hidden=True)
+            textbox('sockets_box', 24 + 150, 794, I - 150 - 130, 46, hidden=True)
+            # What the letters mean, with an example, over the item card (SocketInput.Help); the code hides it with free
+            # mode off. No hint beside the box: the compact window has no room for one.
+            button('sockets_info_button', 24 + I - 120, 794, 120, 46, 'Info')
             button('vestigial_button', 24 + lx, 848, half, 46, 'Vestigial: no')
             button('foulborn_button', 24 + rx, 848, half, 46, 'Foulborn: auto')
             button('reset_button', 24 + lx, 902, half, 46, 'Reset')

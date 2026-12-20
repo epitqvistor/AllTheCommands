@@ -57,7 +57,7 @@ public sealed class SocketInputTests
     }
 
     [Fact]
-    public void The_hover_help_names_every_letter_and_how_to_link()
+    public void The_info_names_every_letter_and_how_to_link()
     {
         var help = SocketInput.Help;
         string all = string.Join("\n", help.Sections.SelectMany(s => s.Lines).Select(l => l.Text));

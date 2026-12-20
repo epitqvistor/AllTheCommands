@@ -3993,7 +3993,7 @@ begin Frame
 		begin Frame
 			id = sockets_box_edge;
 			location = 174, 794;
-			size = 220, 46;
+			size = 418, 46;
 			visible = false;
 			mouse_enabled = false;
 			background_colour = argb( 255, 7, 5, 5 );
@@ -4004,7 +4004,7 @@ begin Frame
 		begin TextBox
 			id = sockets_box;
 			location = 180, 796;
-			size = 208, 42;
+			size = 406, 42;
 			visible = false;
 			font = Fonts[ "TextBox" ].Normal;
 			caret_colour = Colours.White;
@@ -4014,16 +4014,36 @@ begin Frame
 			text = "";
 		end
 
-		begin Label
-			id = sockets_hint;
-			location = 408, 794;
-			size = 314, 46;
-			visible = false;
-			auto_size = false;
-			text_align = MiddleLeft;
-			font = Fonts.SmallNormal;
-			foreground_colour = rgb( 224, 207, 198 );
-			text = "e.g. RRGB BB";
+		begin Button
+			id = sockets_info_button;
+			location = 602, 794;
+			size = 120, 46;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = sockets_info_button_edge;
+				location = 0, 0;
+				size = 120, 46;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = sockets_info_label;
+				location = 0, 0;
+				size = 120, 46;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "Info";
+			end
 		end
 
 		begin Button

@@ -247,7 +247,13 @@ public sealed partial class WindowLayoutTests
         Assert.DoesNotContain(items, b => b.Id == "sockets_group");
         Box sockets = One("sockets_box_edge");
         Assert.Equal(ItemCardFlow.SocketsTop, sockets.Y);
-        Assert.All(new[] { "sockets_caption", "sockets_box_edge", "sockets_hint" }, id => Assert.Equal(preview, One(id).Parent));
+        Assert.All(new[] { "sockets_caption", "sockets_box_edge" }, id => Assert.Equal(preview, One(id).Parent));
+        // Info, at the row's right end: what the letters mean (the game never reports a label under the mouse, so a hover
+        // help on the caption could not show).
+        Box info = One("sockets_info_button"), box = One("sockets_box_edge");
+        Assert.Equal((preview, ItemCardFlow.SocketsTop), (info.Parent, info.Y));
+        Assert.True(box.X + box.Width <= info.X);
+        Assert.True(info.X + info.Width <= 24f + at.PreviewWidth);
         Assert.True(ItemCardFlow.PropertiesTop(free: true) + ItemCardFlow.PropertiesHeight <= ItemCardFlow.SocketsTop);
         Assert.True(sockets.Y + sockets.Height <= One("vestigial_button").Y);
         // Siblings of a panel do not overlap (a hidden twin, a border behind a box and the item card aside).
