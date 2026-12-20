@@ -571,9 +571,13 @@ def item_tab(W, S, P, suffix):
                 choice('rarity_host', lx, 104, half)
                 button('volatile_button', lx, 104, half, 46, 'Volatile: off')
                 button('corrupt_button', rx, 104, half, 46, 'Corrupted: no')
-            # Free mode only: the item's Vestigial and Foulborn flags, set by hand; props_group moves up for them.
-            button('vestigial_button', 24 + lx, 848, half, 46, 'Vestigial: no')
-            button('foulborn_button', 24 + rx, 848, half, 46, 'Foulborn: auto')
+            # Free mode only: the item's Vestigial and Foulborn flags, set by hand, and its sockets (SocketPicker opens
+            # socket_popup); props_group moves up for them.
+            # Uneven: the two flags' captions are fixed, the sockets' one is cut to fit (its tooltip has all of it).
+            VW, FW = 180, 204
+            button('vestigial_button', 24, 848, VW, 46, 'Vestigial: no')
+            button('foulborn_button', 24 + VW + 8, 848, FW, 46, 'Foulborn: auto')
+            button('sockets_button', 24 + VW + FW + 16, 848, I - VW - FW - 16, 46, 'Sockets')
             button('reset_button', 24 + lx, 902, half, 46, 'Reset')
             button('preview_refresh_button', 24 + rx, 902, half, 46, 'Refresh')
             label('preview_status', 24, 962, I, 48, '', SMALL, MUTED)
@@ -584,6 +588,33 @@ def item_tab(W, S, P, suffix):
         with popup('class_popup', 24, TOP + 242, 1210, 16 * ROW + 10):
             for i in range(4):
                 frame(f'class_popup_host_{i}', 5 + i * 300, 5, 300, 16 * ROW).leaf()
+        # Free mode's socket editor (SocketPicker): over the preview column, its bottom just above sockets_button. A click
+        # on a socket changes its colour, one between two links them; the box takes the layout as text.
+        # Each socket is seven orbs on top of each other (gen_ui_art.py: Socket<R G B W A D E>), the code shows the one of
+        # its colour (E: the next free socket); each gap two bars (LinkOn, LinkOff), and its letter under it.
+        PI = P - 48
+        SH = 314
+        ORB, GAP = 54, 32
+        with popup('socket_popup', R - P + 24, TOP + 848 - SH - 8, PI, SH):
+            label('socket_caption', 10, 8, PI - 20, 28, 'Click a socket to change its colour', SMALL, MUTED, align='MiddleCentre')
+            label('socket_caption_links', 10, 36, PI - 20, 28, 'Click the gap between two to link them', SMALL, MUTED,
+                  align='MiddleCentre')
+            x = (PI - 6 * ORB - 5 * GAP) // 2
+            for i in range(6):                          # SocketEditor.Most
+                for colour in 'RGBWADE':
+                    image_button(f'socket_{i}_{colour}_button', x, 70, ORB, ORB, f'Socket{colour}', hidden=True).leaf()
+                label(f'socket_{i}_letter', x, 126, ORB, 28, '', SMALL, MUTED, align='MiddleCentre', passive=True)
+                x += ORB
+                if i < 5:
+                    for state in ('On', 'Off'):
+                        image_button(f'link_{i}_{state.lower()}_button', x, 83, GAP, 28, f'Link{state}', hidden=True).leaf()
+                    x += GAP
+            textbox('socket_text_box', 10, 166, PI - 168, 46)
+            button('socket_use_button', PI - 150, 166, 140, 46, 'Use text')
+            (bx, bw), (cx2, cw) = row_of(10, PI - 20, 2)
+            button('socket_base_button', bx, 220, bw, 46, 'Base default')
+            button('socket_close_button', cx2, 220, cw, 46, 'Close')
+            label('socket_error', 10, 274, PI - 20, 32, '', SMALL, ERROR_TEXT)
         drop_popup()
     save(f'FoulbornTab{suffix}.ui', 'Item Creator tab layout.')
 

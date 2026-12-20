@@ -1050,9 +1050,8 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
                 .. scourgeMods.OfType<ItemMod>(), .. kept.Where(m => m.Section != ModSection.Enchant)],
         };
 
-        // Free mode: the sockets the spec names, no more than the base can hold (FreeSockets: its class's capacity, or the
-        // sockets the game gave the made item; a 2x2 glove or a wand never gets six). An edit that keeps the held item's
-        // sockets is never refused.
+        // Free mode: the sockets the spec names, up to 6 on any base that can have sockets (FreeSockets; a base without
+        // any keeps the sockets the game gave the made item). An edit that keeps the held item's sockets is never refused.
         if (spec.Free && !string.IsNullOrWhiteSpace(spec.Sockets))
         {
             if (ParseSockets(spec.Sockets, out var sockets, out var links, out string? socketError) is false)
@@ -1062,13 +1061,15 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
             }
             string wanted = SocketText(item with { Sockets = sockets, Links = links });
             string? heldLayout = held is not null && held.TypeHash == item.TypeHash ? SocketText(held) : null;
-            if (FreeSockets.Check(sockets.Count, wanted, CurrencyEffects.SocketCapacity(item, type), item.Sockets.Count, heldLayout)
+            if (FreeSockets.Check(sockets.Count, wanted, CurrencyEffects.SocketCapacity(item, type), item.Sockets.Count, heldLayout,
+                    oneSocket: type.HasOneSocket)
                 is { } capError)
             {
                 error = capError;
                 return null;
             }
             item = item with { Sockets = sockets, Links = links };
+            item = GrantAbyssalSockets(item, spec.Sockets);
         }
 
         // Editing the held item: on its base, the new item is the held item with what the code carries replaced.
@@ -1220,6 +1221,25 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
         "warlord" => ItemInfluence.Warlord,
         _ => ItemInfluence.None,
     };
+
+    /// <summary>Abyssal sockets set by hand get the modifier that grants them (<see cref="AbyssSocketGrant"/>): the item's
+    /// own "Has N Abyssal Sockets" implicit is raised, or one is added after its implicits.</summary>
+    Item GrantAbyssalSockets(Item item, string layout)
+    {
+        int granted = ItemModStats.Local(item, _items.Mods).GetValueOrDefault(Stat.LocalHasXAbyssSockets);
+        int missing = AbyssSocketGrant.Missing(layout, granted);
+        if (missing == 0 || _items.Mods.ById(AbyssSocketGrant.ModId) is not { } row) return item;
+        var mods = item.Mods.ToList();
+        int own = mods.FindIndex(m => m.Hash == row.Hash && m.Values.Count > 0);
+        if (own >= 0)
+            mods[own] = mods[own] with { Values = [mods[own].Values[0] + missing, .. mods[own].Values.Skip(1)] };
+        else
+        {
+            int at = mods.FindLastIndex(m => m.Section is ModSection.Enchant or ModSection.Implicit) + 1;
+            mods.Insert(at, new ItemMod(ModSection.Implicit, row.Hash, [missing]));
+        }
+        return item with { Mods = mods };
+    }
 
     /// <summary>"RRGB BB": R G B W A (abyss) D (delve) per socket, a word per link group (the count is checked by
     /// <see cref="FreeSockets"/>).</summary>

@@ -75,6 +75,8 @@ public sealed class ItemPreviewPanel : IDisposable
     public event Action? ExportClicked;
     public event Action? HeldClicked;
     public event Action? FoulbornToggled;
+    /// <summary>The player changed the sockets in the socket popup: the layout, "" for the base's own.</summary>
+    public event Action<string>? SocketsChanged;
     /// <summary>The player applied an item level and quality (already parsed).</summary>
     public event Action<int, int>? PropertiesApplied;
     public event Action<string>? RarityChanged;
@@ -83,6 +85,7 @@ public sealed class ItemPreviewPanel : IDisposable
     private static float ArtBoxWidth => ItemCardFlow.ArtWidth(WindowLayout.Current) - 8f;
     private const float ArtBoxHeight = ItemCardFlow.ArtHeight - 8f;
     private readonly ItemArtView _art;
+    private readonly SocketPicker _sockets;
 
     public ItemPreviewPanel(IClientContext context, IUiWindow layout, DropPopup popup)
     {
@@ -166,6 +169,8 @@ public sealed class ItemPreviewPanel : IDisposable
         _customBox.Submitted += _ => { if (EnterKey.Submits) Typed(); };
         On("custom_add_button", Typed);
         On("custom_paste_button", () => CustomPasteClicked?.Invoke());
+        _sockets = new SocketPicker(layout);
+        _sockets.Changed += layoutText => SocketsChanged?.Invoke(layoutText);
         Clear("Choose a unique or a base to begin.");
     }
 
@@ -189,6 +194,7 @@ public sealed class ItemPreviewPanel : IDisposable
     {
         if (_vestigialButton is not null) _vestigialButton.Visible = _free && !_whole;
         if (_foulbornButton is not null) _foulbornButton.Visible = _free && !_whole;
+        _sockets.SetVisible(_free && !_whole);
     }
 
     /// <summary>The name plate, as wide as the card.</summary>
@@ -213,6 +219,7 @@ public sealed class ItemPreviewPanel : IDisposable
         string? art = draft.HasItem ? draft.Unique?.ArtPath ?? draft.Base?.ArtPath : null;
         _art.Show(art, draft.Base?.Width ?? 1, draft.Base?.Height ?? 1);
         _quality.Write(draft.Quality.ToString(CultureInfo.InvariantCulture));
+        _sockets.Show(draft.Sockets);
         if (_rarityHost is not null) _rarityHost.Visible = draft.Mode == FoulbornMode.Base;
         string[] rarities = draft.Free ? FreeRarities : Rarities;
         if (_uniqueOffered != draft.Free)
@@ -542,8 +549,13 @@ public sealed class ItemPreviewPanel : IDisposable
         return new TooltipContent(Title(p), sections, FoulbornColours.ForRarity(p.Rarity), rarity);
     }
 
+    /// <summary>Closes the socket popup (a new item).</summary>
+    public void CloseSockets() => _sockets.Close();
+
     public void Dispose()
     {
+        _sockets.Dispose();
+        SocketsChanged = null;
         foreach (IDisposable tooltip in _tooltips) tooltip.Dispose();
         _tooltips.Clear();
         _art.Dispose();
