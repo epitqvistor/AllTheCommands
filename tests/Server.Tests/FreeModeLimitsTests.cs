@@ -39,6 +39,14 @@ public sealed class FreeSocketsTests
     }
 
     [Fact]
+    public void A_one_socket_base_keeps_its_one_socket()
+    {
+        // Unset Ring, fixed one-socket amulets, belts and quivers: LocalExile gives them capacity 1.
+        Assert.Null(FreeSockets.Check(1, "W", capacity: 1, madeCount: 1, heldLayout: null, oneSocket: true));
+        Assert.Contains("at most 1", FreeSockets.Check(6, "RRGGBB", capacity: 1, madeCount: 1, heldLayout: null, oneSocket: true));
+    }
+
+    [Fact]
     public void Never_more_than_six()
     {
         Assert.Contains("at most 6", FreeSockets.Check(7, "RRGGBBW", capacity: 9, madeCount: 0, heldLayout: null));

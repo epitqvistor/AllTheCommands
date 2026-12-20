@@ -1061,7 +1061,8 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
             }
             string wanted = SocketText(item with { Sockets = sockets, Links = links });
             string? heldLayout = held is not null && held.TypeHash == item.TypeHash ? SocketText(held) : null;
-            if (FreeSockets.Check(sockets.Count, wanted, CurrencyEffects.SocketCapacity(item, type), item.Sockets.Count, heldLayout)
+            if (FreeSockets.Check(sockets.Count, wanted, CurrencyEffects.SocketCapacity(item, type), item.Sockets.Count, heldLayout,
+                    oneSocket: type.HasOneSocket)
                 is { } capError)
             {
                 error = capError;
