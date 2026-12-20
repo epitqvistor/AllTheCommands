@@ -590,23 +590,31 @@ def item_tab(W, S, P, suffix):
                 frame(f'class_popup_host_{i}', 5 + i * 300, 5, 300, 16 * ROW).leaf()
         # Free mode's socket editor (SocketPicker): over the preview column, its bottom just above sockets_button. A click
         # on a socket changes its colour, one between two links them; the box takes the layout as text.
+        # Each socket is seven orbs on top of each other (gen_ui_art.py: Socket<R G B W A D E>), the code shows the one of
+        # its colour (E: the next free socket); each gap two bars (LinkOn, LinkOff), and its letter under it.
         PI = P - 48
-        SH = 258
+        SH = 314
+        ORB, GAP = 54, 32
         with popup('socket_popup', R - P + 24, TOP + 848 - SH - 8, PI, SH):
-            label('socket_caption', 10, 8, PI - 20, 30, 'Click a socket or the gap between two', SMALL, MUTED)
-            x = 10
+            label('socket_caption', 10, 8, PI - 20, 28, 'Click a socket to change its colour', SMALL, MUTED, align='MiddleCentre')
+            label('socket_caption_links', 10, 36, PI - 20, 28, 'Click the gap between two to link them', SMALL, MUTED,
+                  align='MiddleCentre')
+            x = (PI - 6 * ORB - 5 * GAP) // 2
             for i in range(6):                          # SocketEditor.Most
-                button(f'socket_{i}_button', x, 46, 54, 54, '', font=NORMAL)   # not NORMALSC: that adds a main action's gems
-                x += 54
+                for colour in 'RGBWADE':
+                    image_button(f'socket_{i}_{colour}_button', x, 70, ORB, ORB, f'Socket{colour}', hidden=True).leaf()
+                label(f'socket_{i}_letter', x, 126, ORB, 28, '', SMALL, MUTED, align='MiddleCentre', passive=True)
+                x += ORB
                 if i < 5:
-                    button(f'link_{i}_button', x + 4, 59, 24, 28, '')
-                    x += 32
-            textbox('socket_text_box', 10, 110, PI - 168, 46)
-            button('socket_use_button', PI - 150, 110, 140, 46, 'Use text')
+                    for state in ('On', 'Off'):
+                        image_button(f'link_{i}_{state.lower()}_button', x, 83, GAP, 28, f'Link{state}', hidden=True).leaf()
+                    x += GAP
+            textbox('socket_text_box', 10, 166, PI - 168, 46)
+            button('socket_use_button', PI - 150, 166, 140, 46, 'Use text')
             (bx, bw), (cx2, cw) = row_of(10, PI - 20, 2)
-            button('socket_base_button', bx, 164, bw, 46, 'Base default')
-            button('socket_close_button', cx2, 164, cw, 46, 'Close')
-            label('socket_error', 10, 218, PI - 20, 32, '', SMALL, ERROR_TEXT)
+            button('socket_base_button', bx, 220, bw, 46, 'Base default')
+            button('socket_close_button', cx2, 220, cw, 46, 'Close')
+            label('socket_error', 10, 274, PI - 20, 32, '', SMALL, ERROR_TEXT)
         drop_popup()
     save(f'FoulbornTab{suffix}.ui', 'Item Creator tab layout.')
 

@@ -118,11 +118,44 @@ public sealed class SocketEditorTests
     public void The_layout_has_the_socket_popup(string file)
     {
         string ui = File.ReadAllText(Path.Combine(Repo(), "client", "Metadata", "UI", "Mods", "all-the-commands", file));
-        foreach (string id in new[] { "sockets_button", "socket_popup", "socket_5_button", "link_4_button", "socket_text_box",
-                                      "socket_use_button", "socket_base_button", "socket_close_button", "socket_error" })
+        foreach (string id in new[] { "sockets_button", "socket_popup", "socket_5_letter", "link_4_on_button", "link_4_off_button",
+                                      "socket_text_box", "socket_use_button", "socket_base_button", "socket_close_button", "socket_error" })
             Assert.Contains($"id = {id};", ui);
         Assert.DoesNotContain("max_length", ui);
-        // A socket is a small square: the gems a tab's main action has (NORMALSC buttons) would cover its letter.
-        Assert.DoesNotContain("id = socket_0_button_gem_left;", ui);
+        Assert.DoesNotContain("id = socket_0_button;", ui);
+    }
+
+    /// <summary>Each socket's orbs are drawn from the sprite of their colour (gen_ui_art.py), so the one SocketPicker shows
+    /// looks like it; a link's two bars likewise.</summary>
+    [Theory]
+    [InlineData("FoulbornTab.ui")]
+    [InlineData("FoulbornTabCompact.ui")]
+    public void Every_orb_and_bar_is_drawn_from_its_own_sprite(string file)
+    {
+        string ui = File.ReadAllText(Path.Combine(Repo(), "client", "Metadata", "UI", "Mods", "all-the-commands", file)).Replace("\r", "");
+        string Images(string id)
+        {
+            int at = ui.IndexOf($"id = {id};", StringComparison.Ordinal);
+            Assert.True(at >= 0, id);
+            return ui[at..ui.IndexOf("end", at, StringComparison.Ordinal)];
+        }
+        const string Own = "Art/2DArt/UIImages/Mods/all-the-commands/";
+        for (int i = 0; i < SocketEditor.Most; i++)
+        {
+            foreach (char colour in SocketPicker.Orbs)
+                Assert.Contains($"normal_image = \"{Own}Socket{colour}Normal\";", Images($"socket_{i}_{colour}_button"));
+            if (i == SocketEditor.Most - 1) continue;
+            Assert.Contains($"hover_image = \"{Own}LinkOnHover\";", Images($"link_{i}_on_button"));
+            Assert.Contains($"pressed_image = \"{Own}LinkOffPressed\";", Images($"link_{i}_off_button"));
+        }
+    }
+
+    [Fact]
+    public void Each_socket_shows_its_colour_then_one_empty_orb()
+    {
+        SocketEditor editor = Parse("RG A");
+        Assert.Equal(['R', 'G', 'A', 'E', null, null], Enumerable.Range(0, SocketEditor.Most).Select(i => SocketPicker.OrbOf(editor, i)));
+        Assert.Equal('E', SocketPicker.OrbOf(SocketEditor.Empty, 0));
+        Assert.Equal('R', SocketPicker.OrbOf(Parse("RRRRRR"), 5));    // six filled: no empty orb after them
     }
 }
