@@ -67,6 +67,8 @@ public sealed partial class TextureTests
     [InlineData("FoulbornTabCompact.ui", "generate_button", "Primary")]
     [InlineData("GmCommandsTab.ui", "clear_search_button", "Button")]
     [InlineData("FoulbornTab.ui", "preset_save_button", "Button")]
+    [InlineData("FoulbornTab.ui", "sockets_button", "Button")]
+    [InlineData("FoulbornTabCompact.ui", "socket_use_button", "Button")]
     [InlineData("Panel.ui", "close_button", "Close")]
     [InlineData("PanelCompact.ui", "close_button", "Close")]
     public void Buttons_HaveANormalHoverAndPressedImage(string file, string id, string art)

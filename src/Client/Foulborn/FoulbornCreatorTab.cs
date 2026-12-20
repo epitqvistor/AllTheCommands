@@ -122,12 +122,12 @@ public sealed class FoulbornCreatorTab : ITabPage
         _preview.ExportClicked += ExportCode;
         _preview.HeldClicked += () => { _client.RequestHeld(); Say("Reading the item on your cursor...", Theme.TextMuted); };
         _preview.FoulbornToggled += CycleFoulborn;
+        _preview.SocketsChanged += SetSockets;
         _preview.CustomTyped += text => AddCustom(text, pasted: false);
         _preview.CustomPasteClicked += PasteCustom;
         _preview.ModClicked += EditMod;
         _preview.EditEmptied += StopEdit;
         _preview.PropertiesApplied += ApplyProperties;
-        _preview.SocketsApplied += ApplySockets;
         _preview.RarityChanged += ChangeRarity;
 
         _presets = new PresetBar(_layout, _popup, new PresetStore(PresetStore.DefaultPath))
@@ -503,14 +503,6 @@ public sealed class FoulbornCreatorTab : ITabPage
         DraftChanged();
     }
 
-    /// <summary>Free mode: the item's sockets ("" for the base's own); the server checks how many the base takes.</summary>
-    private void ApplySockets(string layout)
-    {
-        if (layout == _draft.Sockets) return;
-        _draft.Sockets = layout;
-        DraftChanged();
-    }
-
     /// <summary>Corrupted or not; taking corruption away also takes the Volatile Vaal Orb away.</summary>
     private void ToggleCorrupted()
     {
@@ -814,6 +806,14 @@ public sealed class FoulbornCreatorTab : ITabPage
         DraftChanged();
     }
 
+    /// <summary>The socket popup's layout (free mode): "" gives the base's own sockets.</summary>
+    private void SetSockets(string layout)
+    {
+        if (!_draft.Free || layout == _draft.Sockets) return;
+        _draft.Sockets = layout;
+        DraftChanged();
+    }
+
     /// <summary>Foulborn: auto (with a mutated modifier) -> yes -> no -> auto.</summary>
     private void CycleFoulborn()
     {
@@ -849,6 +849,7 @@ public sealed class FoulbornCreatorTab : ITabPage
             _customPending = false;
             StopEdit();
             _preview?.CustomResult("", Theme.TextMuted, []);
+            _preview?.CloseSockets();
         }
         _browser?.SetDraft(_draft, newItem);
         _editor?.SetDraft(_draft);

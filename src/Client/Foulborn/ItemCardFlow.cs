@@ -21,13 +21,9 @@ public sealed record ItemCardFlow(float Height, float ListTop, float ListHeight,
 
     private const float Pad = 8f, Gap = 10f;
 
-    /// <summary>The item level, quality, rarity and corruption controls, moved as one; free mode has two rows more under
-    /// them (Sockets, then Vestigial and Foulborn).</summary>
+    /// <summary>The item level, quality, rarity and corruption controls, moved as one; free mode has a row more under them.</summary>
     public const float PropertiesHeight = 150f;
-    public static float PropertiesTop(bool free) => free ? 634f : 732f;
-
-    /// <summary>Free mode: the Sockets row's top (gen_ui.py: sockets_caption, sockets_box, sockets_info_button).</summary>
-    public const float SocketsTop = 794f;
+    public static float PropertiesTop(bool free) => free ? 690f : 732f;
 
     /// <summary>The line about typed modifiers, and in free mode its box.</summary>
     public static float CustomHeight(bool free) => free ? 78f : 28f;

@@ -66,3 +66,13 @@ unknown until tested in game. If it draws badly or the client refuses the item, 
 ## Left to the builder
 
 The box's exact position and width within the props group, and the status text wording.
+
+## Update (2026-12-20): the popup replaces the text row
+
+In game, the hover help on the row's caption never showed (the game reports no label under the mouse), and the user
+preferred the clickable socket editor built in AllTheCommands-Experimental (`feat/socket-editor`, its design
+`2026-12-20-socket-editor-design.md` there). Its client half (`SocketEditor`, `SocketPicker`, `sockets_button`,
+`socket_popup`) and its server's `AbyssSocketGrant` were ported here in place of the Sockets text row, its Info button
+and `SocketInput`. The item properties are back at 690 in free mode, so the card keeps its rows. The server's limit
+(6 on any socketable base, a one-socket base keeps its one, a base without sockets keeps the made item's) stays as
+designed above.
