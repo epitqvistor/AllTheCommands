@@ -81,6 +81,17 @@ public static class CommandCatalog
             Description = "Unlocks the crafting bench recipes found in the campaign; All also the Labyrinth and map ones. Saved for the league.",
             Params = [ParamSpec.OptionalChoice("Recipes", "Campaign", "all")],
         },
+        [AllTheCommandsProtocol.WombgiftsCommand] = new(Custom, "Give Wombgifts")
+        {
+            Description = "Puts Wombgifts for the Genesis Tree into the inventory: this many of the kind, or of each kind with All. Item level 83 unless given.",
+            Params = [ParamSpec.RequiredChoice("Kind", "all", "provisioning", "lavish", "ancient", "mysterious"), ParamSpec.Number("Count", min: 1, max: 60),
+                ParamSpec.Number("Item level", optional: true, min: 1, max: 100)],
+        },
+        [AllTheCommandsProtocol.HivebloodCommand] = new(Custom, "Give Hiveblood")
+        {
+            Description = "Adds Hiveblood for the Genesis Tree, saved for the league. Empty fills it to the top.",
+            Params = [ParamSpec.Number("Amount", optional: true, min: 1, max: 100000)],
+        },
         [AllTheCommandsProtocol.VoidstonesCommand] = new(Custom, "Give Voidstones")
         {
             Description = "Puts the Voidstones not yet socketed into the inventory; click one to socket it on the Atlas.",

@@ -23,6 +23,7 @@
     <Compile Include="..\..\src\Server\ShroudWalkerGatewayCommand.cs" Link="ShroudWalkerGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CampaignResetGatewayCommand.cs" Link="CampaignResetGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\RecipeUnlockGatewayCommand.cs" Link="RecipeUnlockGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\BreachGiftsGatewayCommand.cs" Link="BreachGiftsGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CustomStatRowsGatewayHost.cs" Link="CustomStatRowsGatewayHost.cs" />
   </ItemGroup>
   <ItemGroup>
