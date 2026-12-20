@@ -10,7 +10,6 @@
 // The members are bound by reflection (StolenShroudBinding): a renamed one fails the binding and the command says so.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -21,26 +20,27 @@ using GameServer.Modding;
 
 public sealed class ShroudWalkerGatewayCommand : IDisposable
 {
-    public const string Usage = "/shroud_walker [on | off] (dev: off stops the teleport and smoke of Headhunter's stolen Shroud Walker; no argument toggles; kept until the server restarts)";
+    public const string Usage = "/shroud_walker [on | off] (dev: off stops the teleport and smoke of Headhunter's stolen Shroud Walker; no argument toggles; saved per character)";
 
     private readonly Action<string> _log;
-    private readonly ConcurrentDictionary<string, bool> _off = new(StringComparer.OrdinalIgnoreCase); // character names
+    private readonly ToggleStore _off; // character names, saved (ToggleStore.ShroudWalkerOff)
     private readonly List<IDisposable> _hooks = [];
     private volatile StolenShroudBinding? _binding;
     private string? _error;
 
-    private ShroudWalkerGatewayCommand(Action<string> log)
+    private ShroudWalkerGatewayCommand(Action<string> log, ToggleStore toggles)
     {
         _log = log;
+        _off = toggles;
         _binding = StolenShroudBinding.TryCreate(out _error);
         if (_binding is null) log($"[all-the-commands] /{AllTheCommandsProtocol.ShroudWalkerCommand} is unavailable: {_error}");
         AppDomain.CurrentDomain.AssemblyLoad += Rebind;
     }
 
     // The window's check (ServerAccess, Handler.ShroudWalker) on the player's own chat command table.
-    public static IDisposable Register(string owner, ServerAccess access, Action<string> log)
+    public static IDisposable Register(string owner, ServerAccess access, Action<string> log, ToggleStore toggles)
     {
-        var command = new ShroudWalkerGatewayCommand(log);
+        var command = new ShroudWalkerGatewayCommand(log, toggles);
         command._hooks.Add(GameEvents.Command(owner, AllTheCommandsProtocol.ShroudWalkerCommand, Usage, (player, args) =>
             player.Commands!.Reply(access.Refusal(() => Program.Commands(player).Usages.Select(c => c.Name), Handler.ShroudWalker)
                 ?? command.Set(player, args))));
@@ -58,7 +58,6 @@ public sealed class ShroudWalkerGatewayCommand : IDisposable
         AppDomain.CurrentDomain.AssemblyLoad -= Rebind;
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
-        _off.Clear();
     }
 
     // A reload of the module loads a new assembly with tables of its own; the old one's are emptied.
@@ -78,16 +77,15 @@ public sealed class ShroudWalkerGatewayCommand : IDisposable
     {
         if (_binding is null) return "Shroud Walker does not work with this LocalExile version; see the server log.";
         if (player.Character.Name is not { Length: > 0 } name) return "The character is not in game.";
-        if (AutoDoors.Wanted(!_off.ContainsKey(name), args) is not { } on) return $"Usage: {Usage}";
-        if (on) _off.TryRemove(name, out _);
-        else _off[name] = true;
-        return on ? "Headhunter's Shroud Walker on, as in the game." : "Headhunter's Shroud Walker off: no teleport, no smoke. Every other stolen modifier still works.";
+        if (AutoDoors.Wanted(!_off.Contains(ToggleStore.ShroudWalkerOff, name), args) is not { } on) return $"Usage: {Usage}";
+        _off.Set(ToggleStore.ShroudWalkerOff, name, !on);
+        return on ? "Headhunter's Shroud Walker on, as in the game. Saved for this character." : "Headhunter's Shroud Walker off: no teleport, no smoke. Every other stolen modifier still works. Saved for this character.";
     }
 
     private void Clear(Player player)
     {
-        if (_off.IsEmpty || _binding is not { } binding) return;
-        if (player.Character.Name is not { Length: > 0 } name || !_off.ContainsKey(name)) return;
+        if (_off.IsEmpty(ToggleStore.ShroudWalkerOff) || _binding is not { } binding) return;
+        if (player.Character.Name is not { Length: > 0 } name || !_off.Contains(ToggleStore.ShroudWalkerOff, name)) return;
         try
         {
             binding.Clear(player);

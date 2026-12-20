@@ -80,8 +80,10 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         {
             _voidstones = VoidstonesGatewayCommand.Register(mod.Manifest.Id, access);
             _atlasAll = AtlasAllGatewayCommand.Register(mod.Manifest.Id, access);
-            _autoDoors = AutoDoorsGatewayCommand.Register(mod.Manifest.Id, access, mod.Log);
-            _shroudWalker = ShroudWalkerGatewayCommand.Register(mod.Manifest.Id, access, mod.Log);
+            // /auto_doors and /shroud_walker keep each character's choice in data/mods/all-the-commands/toggles.json.
+            var toggles = new ToggleStore(ToggleStore.DefaultPath, mod.Log);
+            _autoDoors = AutoDoorsGatewayCommand.Register(mod.Manifest.Id, access, mod.Log, toggles);
+            _shroudWalker = ShroudWalkerGatewayCommand.Register(mod.Manifest.Id, access, mod.Log, toggles);
             _campaignReset = CampaignResetGatewayCommand.Register(mod.Manifest.Id, access);
             _recipesUnlock = RecipeUnlockGatewayCommand.Register(mod.Manifest.Id, access);
         }
