@@ -127,6 +127,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _preview.ModClicked += EditMod;
         _preview.EditEmptied += StopEdit;
         _preview.PropertiesApplied += ApplyProperties;
+        _preview.SocketsApplied += ApplySockets;
         _preview.RarityChanged += ChangeRarity;
 
         _presets = new PresetBar(_layout, _popup, new PresetStore(PresetStore.DefaultPath))
@@ -499,6 +500,14 @@ public sealed class FoulbornCreatorTab : ITabPage
         _draft.Quality = quality;
         int emptied = _draft.DropCrucibleAboveLevel();
         if (emptied > 0) Say($"Item level {itemLevel}:{Emptied(emptied)}", Theme.Warning);
+        DraftChanged();
+    }
+
+    /// <summary>Free mode: the item's sockets ("" for the base's own); the server checks how many the base takes.</summary>
+    private void ApplySockets(string layout)
+    {
+        if (layout == _draft.Sockets) return;
+        _draft.Sockets = layout;
         DraftChanged();
     }
 

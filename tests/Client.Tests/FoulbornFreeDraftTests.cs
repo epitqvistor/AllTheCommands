@@ -21,6 +21,25 @@ public sealed class FoulbornFreeDraftTests
     }
 
     [Fact]
+    public void Typed_sockets_go_into_the_spec_only_in_free_mode()
+    {
+        var draft = FreeRare();
+        draft.Sockets = "RRGB BB";
+        Assert.Equal("RRGB BB", draft.ToSpec().Sockets);
+        draft.Free = false;
+        Assert.Null(draft.ToSpec().Sockets);
+    }
+
+    [Fact]
+    public void A_new_item_starts_with_the_bases_own_sockets()
+    {
+        var draft = FreeRare();
+        draft.Sockets = "RRGB BB";
+        draft.Reset(draft.Mode);
+        Assert.Equal("", draft.Sockets);
+    }
+
+    [Fact]
     public void Free_mode_survives_a_new_item_and_adds_anything_from_the_all_mods_pools()
     {
         var draft = FreeRare();

@@ -30,7 +30,9 @@ public sealed class ItemPreviewPanel : IDisposable
     private bool _free;
     private readonly ScrollingList _list;
     private readonly ILabel? _name, _base, _status, _corruptCaption, _generateCaption;
-    private readonly PolledTextBox _itemLevel, _quality;
+    private readonly PolledTextBox _itemLevel, _quality, _sockets;
+    /// <summary>Free mode: the Sockets row (gen_ui.py: sockets_group).</summary>
+    private readonly IUiControl? _socketsGroup;
     private readonly DropList _rarity;
     private readonly IUiControl? _rarityHost;
     private readonly List<IDisposable> _tooltips = [];
@@ -77,6 +79,9 @@ public sealed class ItemPreviewPanel : IDisposable
     public event Action? FoulbornToggled;
     /// <summary>The player applied an item level and quality (already parsed).</summary>
     public event Action<int, int>? PropertiesApplied;
+    /// <summary>Free mode: the player applied a socket layout (already read by <see cref="SocketInput"/>; "" for the
+    /// base's own sockets).</summary>
+    public event Action<string>? SocketsApplied;
     public event Action<string>? RarityChanged;
 
     /// <summary>gen_ui.py: preview_art_host.</summary>
@@ -114,6 +119,9 @@ public sealed class ItemPreviewPanel : IDisposable
         _quality = new PolledTextBox(layout.Require<ITextBox>("quality_box"), 2, delay: 0.8f);
         _itemLevel.Settled += _ => ApplyProperties();
         _quality.Settled += _ => ApplyProperties();
+        _socketsGroup = layout.Find<IUiControl>("sockets_group");
+        _sockets = new PolledTextBox(layout.Require<ITextBox>("sockets_box"), SocketInput.MaxLength, delay: 0.8f);
+        _sockets.Settled += _ => ApplySockets();
         _rarity = new DropList(layout, "rarity_host", popup, WindowLayout.Current.PreviewHalf, Rarities);
         _rarity.SelectionChanged += _ =>
         {
@@ -134,7 +142,11 @@ public sealed class ItemPreviewPanel : IDisposable
         On("code_export_button", () => ExportClicked?.Invoke());
         On("code_held_button", () => HeldClicked?.Invoke());
         On("foulborn_button", () => FoulbornToggled?.Invoke());
-        On("apply_props_button", ApplyProperties);
+        On("apply_props_button", () =>
+        {
+            ApplyProperties();
+            if (_free) ApplySockets();
+        });
 
         // The whole item as one native tooltip, in the game's unique/rare frame, over the name plate.
         if (_header is { } header)
@@ -189,6 +201,7 @@ public sealed class ItemPreviewPanel : IDisposable
     {
         if (_vestigialButton is not null) _vestigialButton.Visible = _free && !_whole;
         if (_foulbornButton is not null) _foulbornButton.Visible = _free && !_whole;
+        if (_socketsGroup is not null) _socketsGroup.Visible = _free && !_whole;
     }
 
     /// <summary>The name plate, as wide as the card.</summary>
@@ -213,6 +226,7 @@ public sealed class ItemPreviewPanel : IDisposable
         string? art = draft.HasItem ? draft.Unique?.ArtPath ?? draft.Base?.ArtPath : null;
         _art.Show(art, draft.Base?.Width ?? 1, draft.Base?.Height ?? 1);
         _quality.Write(draft.Quality.ToString(CultureInfo.InvariantCulture));
+        if (_sockets.Seen != draft.Sockets) _sockets.Write(draft.Sockets);
         if (_rarityHost is not null) _rarityHost.Visible = draft.Mode == FoulbornMode.Base;
         string[] rarities = draft.Free ? FreeRarities : Rarities;
         if (_uniqueOffered != draft.Free)
@@ -460,6 +474,7 @@ public sealed class ItemPreviewPanel : IDisposable
     {
         _itemLevel.OnFrame(deltaSeconds);
         _quality.OnFrame(deltaSeconds);
+        if (_free) _sockets.OnFrame(deltaSeconds);
         if (_editing)
         {
             if (TextBoxText.Read(_customBox).Length > 0) _editSeen = true;
@@ -482,6 +497,13 @@ public sealed class ItemPreviewPanel : IDisposable
             return;
         }
         PropertiesApplied?.Invoke(level, quality);
+    }
+
+    /// <summary>The Sockets box read as a layout; a layout no item can have shows why instead.</summary>
+    private void ApplySockets()
+    {
+        if (SocketInput.Read(_sockets.Text, out string? error) is { } layout) SocketsApplied?.Invoke(layout);
+        else Status(error ?? "Those are not sockets.", Theme.Error);
     }
 
     private int MaxQuality => _free ? FoulbornProtocol.MaxFreeQuality : FoulbornProtocol.MaxQuality;
@@ -562,6 +584,7 @@ public sealed class ItemPreviewPanel : IDisposable
         HeldClicked = null;
         FoulbornToggled = null;
         PropertiesApplied = null;
+        SocketsApplied = null;
         RarityChanged = null;
         _list.Dispose();
     }
