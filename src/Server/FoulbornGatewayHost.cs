@@ -1050,9 +1050,8 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
                 .. scourgeMods.OfType<ItemMod>(), .. kept.Where(m => m.Section != ModSection.Enchant)],
         };
 
-        // Free mode: the sockets the spec names, no more than the base can hold (FreeSockets: its class's capacity, or the
-        // sockets the game gave the made item; a 2x2 glove or a wand never gets six). An edit that keeps the held item's
-        // sockets is never refused.
+        // Free mode: the sockets the spec names, up to 6 on any base that can have sockets (FreeSockets; a base without
+        // any keeps the sockets the game gave the made item). An edit that keeps the held item's sockets is never refused.
         if (spec.Free && !string.IsNullOrWhiteSpace(spec.Sockets))
         {
             if (ParseSockets(spec.Sockets, out var sockets, out var links, out string? socketError) is false)

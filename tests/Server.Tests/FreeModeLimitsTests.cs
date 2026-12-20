@@ -6,11 +6,13 @@ namespace AllTheCommands.Server.Tests;
 public sealed class FreeSocketsTests
 {
     [Fact]
-    public void Gloves_and_wands_stay_within_their_class_capacity()
+    public void Any_socketable_base_takes_six()
     {
+        // Gloves (class capacity 4) and a wand (3) take a 6-link in free mode, as /sockets does with Game_SOCKET_CAPACITY.
         Assert.Null(FreeSockets.Check(4, "RRGG", capacity: 4, madeCount: 2, heldLayout: null));
-        Assert.Contains("at most 4", FreeSockets.Check(6, "RRGGBB", capacity: 4, madeCount: 2, heldLayout: null));
-        Assert.Contains("at most 3", FreeSockets.Check(6, "RRGGBB", capacity: 3, madeCount: 1, heldLayout: null));
+        Assert.Null(FreeSockets.Check(6, "RRGGBB", capacity: 4, madeCount: 2, heldLayout: null));
+        Assert.Null(FreeSockets.Check(6, "RRGGBB", capacity: 3, madeCount: 1, heldLayout: null));
+        Assert.Contains("at most 6", FreeSockets.Check(7, "RRGGBBW", capacity: 3, madeCount: 1, heldLayout: null));
     }
 
     [Fact]
@@ -25,6 +27,7 @@ public sealed class FreeSocketsTests
     {
         // Darkness Enthroned: two abyssal sockets on a belt, whose class capacity is 0.
         Assert.Null(FreeSockets.Check(2, "A A", capacity: 0, madeCount: 2, heldLayout: null));
+        Assert.Contains("at most 2", FreeSockets.Check(3, "A A A", capacity: 0, madeCount: 2, heldLayout: null));
         Assert.Contains("cannot have sockets", FreeSockets.Check(1, "R", capacity: 0, madeCount: 0, heldLayout: null));
     }
 
@@ -32,7 +35,7 @@ public sealed class FreeSocketsTests
     public void An_edit_that_keeps_the_held_items_sockets_is_never_refused()
     {
         Assert.Null(FreeSockets.Check(6, "RRGGBB", capacity: 4, madeCount: 2, heldLayout: "RRGGBB"));
-        Assert.NotNull(FreeSockets.Check(6, "RRGGBB", capacity: 4, madeCount: 2, heldLayout: "RRGG"));
+        Assert.NotNull(FreeSockets.Check(7, "RRGGBBW", capacity: 4, madeCount: 2, heldLayout: "RRGG"));
     }
 
     [Fact]
