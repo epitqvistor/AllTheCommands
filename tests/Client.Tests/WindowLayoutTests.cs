@@ -241,6 +241,12 @@ public sealed partial class WindowLayoutTests
         Assert.True(at.BrowserPager.Left(PagerView.Buttons + 1, PagerView.Buttons + 2) + at.BrowserPager.Each <= One("browser_add_button").X);
         Assert.Equal(ItemCardFlow.PropertiesTop(free: false), One("props_group").Y);
         Assert.Equal((ItemCardFlow.Left(at), ItemCardFlow.Top), (One("preview_header").X, One("preview_header").Y));
+        // Free mode: the Sockets row, between the item properties (moved up for it) and the Vestigial and Foulborn row.
+        Box sockets = One("sockets_group");
+        Assert.Equal(ItemCardFlow.SocketsTop, sockets.Y);
+        Assert.Equal(sockets, One("sockets_box").Parent);
+        Assert.True(ItemCardFlow.PropertiesTop(free: true) + ItemCardFlow.PropertiesHeight <= ItemCardFlow.SocketsTop);
+        Assert.True(sockets.Y + sockets.Height <= One("vestigial_button").Y);
         // Siblings of a panel do not overlap (a hidden twin, a border behind a box and the item card aside).
         Box crucible = One("crucible_panel");
         foreach (Box panel in new[] { toolbar, source, browser, editor, crucible })

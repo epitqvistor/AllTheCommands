@@ -571,7 +571,12 @@ def item_tab(W, S, P, suffix):
                 choice('rarity_host', lx, 104, half)
                 button('volatile_button', lx, 104, half, 46, 'Volatile: off')
                 button('corrupt_button', rx, 104, half, 46, 'Corrupted: no')
-            # Free mode only: the item's Vestigial and Foulborn flags, set by hand; props_group moves up for them.
+            # Free mode only: the item's sockets (SocketInput) and its Vestigial and Foulborn flags, set by hand;
+            # props_group moves up for them (ItemCardFlow.PropertiesTop, SocketsTop).
+            with frame('sockets_group', 24, 794, I, 46, hidden=True):
+                label('sockets_caption', 0, 0, 146, 46, 'Sockets')
+                textbox('sockets_box', 150, 0, 220, 46)
+                label('sockets_hint', 384, 0, I - 384, 46, 'e.g. RRGB BB', SMALL, MUTED)
             button('vestigial_button', 24 + lx, 848, half, 46, 'Vestigial: no')
             button('foulborn_button', 24 + rx, 848, half, 46, 'Foulborn: auto')
             button('reset_button', 24 + lx, 902, half, 46, 'Reset')
