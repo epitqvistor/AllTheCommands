@@ -56,12 +56,12 @@ public static class CommandCatalog
         },
         [AllTheCommandsProtocol.AutoDoorsCommand] = new(Custom, "Auto Open Doors")
         {
-            Description = "Campaign doors and smashable barriers open as you come near, without a click. Kept across areas until the server restarts.",
+            Description = "Campaign doors and smashable barriers open as you come near, without a click. Saved for each character.",
             Params = [ParamSpec.OptionalChoice("State", "Toggle", "on", "off")],
         },
         [AllTheCommandsProtocol.ShroudWalkerCommand] = new(Custom, "Headhunter Shroud Walker")
         {
-            Description = "Off: a Shroud Walker stolen with Headhunter no longer teleports you or leaves smoke. Other stolen modifiers still work.",
+            Description = "Off: a Shroud Walker stolen with Headhunter no longer teleports you or leaves smoke. Other stolen modifiers still work. Saved for each character.",
             Params = [ParamSpec.OptionalChoice("State", "Toggle", "on", "off")],
         },
         [AllTheCommandsProtocol.WaypointsResetCommand] = new(Custom, "Reset Waypoints to Act")

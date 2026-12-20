@@ -9,7 +9,6 @@
 
 using System;
 using System.Collections;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -21,24 +20,25 @@ using GameServer.Modding;
 
 public sealed class AutoDoorsGatewayCommand : IDisposable
 {
-    public const string Usage = "/auto_doors [on | off] (dev: doors and smashable barriers open as you come near; no argument toggles; kept until the server restarts)";
+    public const string Usage = "/auto_doors [on | off] (dev: doors and smashable barriers open as you come near; no argument toggles; saved per character)";
 
     private readonly Action<string> _log;
     private readonly CampaignDoorsBinding? _doors;
-    private readonly ConcurrentDictionary<string, bool> _on = new(StringComparer.OrdinalIgnoreCase); // character names
+    private readonly ToggleStore _on; // character names, saved (ToggleStore.AutoDoors)
     private readonly List<IDisposable> _hooks = [];
 
-    private AutoDoorsGatewayCommand(Action<string> log)
+    private AutoDoorsGatewayCommand(Action<string> log, ToggleStore toggles)
     {
         _log = log;
+        _on = toggles;
         _doors = CampaignDoorsBinding.TryCreate(out string? error);
         if (_doors is null) log($"[all-the-commands] /{AllTheCommandsProtocol.AutoDoorsCommand} is unavailable: {error}");
     }
 
     // The window's check (ServerAccess, Handler.AutoDoors) on the player's own chat command table.
-    public static IDisposable Register(string owner, ServerAccess access, Action<string> log)
+    public static IDisposable Register(string owner, ServerAccess access, Action<string> log, ToggleStore toggles)
     {
-        var command = new AutoDoorsGatewayCommand(log);
+        var command = new AutoDoorsGatewayCommand(log, toggles);
         command._hooks.Add(GameEvents.Command(owner, AllTheCommandsProtocol.AutoDoorsCommand, Usage, (player, args) =>
             player.Commands!.Reply(access.Refusal(() => Program.Commands(player).Usages.Select(c => c.Name), Handler.AutoDoors)
                 ?? command.Set(player, args))));
@@ -52,17 +52,15 @@ public sealed class AutoDoorsGatewayCommand : IDisposable
     {
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
-        _on.Clear();
     }
 
     private string Set(Player player, string[] args)
     {
         if (_doors is null) return "Auto doors does not work with this LocalExile version; see the server log.";
         if (player.Character.Name is not { Length: > 0 } name) return "The character is not in game.";
-        if (AutoDoors.Wanted(_on.ContainsKey(name), args) is not { } on) return $"Usage: {Usage}";
-        if (on) _on[name] = true;
-        else _on.TryRemove(name, out _);
-        return on ? "Auto doors on: doors open as you come near." : "Auto doors off.";
+        if (AutoDoors.Wanted(_on.Contains(ToggleStore.AutoDoors, name), args) is not { } on) return $"Usage: {Usage}";
+        _on.Set(ToggleStore.AutoDoors, name, on);
+        return on ? "Auto doors on: doors open as you come near. Saved for this character." : "Auto doors off. Saved for this character.";
     }
 
     private sealed class AreaDoors(AutoDoorsGatewayCommand command)
@@ -73,10 +71,10 @@ public sealed class AutoDoorsGatewayCommand : IDisposable
 
         public async Task TickAsync(Player player, double seconds)
         {
-            if (command._on.IsEmpty || command._doors is not { } doors) return;
+            if (command._on.IsEmpty(ToggleStore.AutoDoors) || command._doors is not { } doors) return;
             if ((_since += seconds) < AutoDoors.CheckEvery) return;
             _since = 0;
-            if (player.Character.Name is not { Length: > 0 } name || !command._on.ContainsKey(name)) return;
+            if (player.Character.Name is not { Length: > 0 } name || !command._on.Contains(ToggleStore.AutoDoors, name)) return;
             if (player.Closed || player.LeavingArea || player.PlayerLife == 0 || player.Instance is null) return;
 
             try
@@ -104,7 +102,7 @@ public sealed class AutoDoorsGatewayCommand : IDisposable
             catch (Exception ex)
             {
                 // Off for this character, or the same error would come ten times a second.
-                command._on.TryRemove(name, out _);
+                command._on.Set(ToggleStore.AutoDoors, name, on: false);
                 command._log($"[all-the-commands] auto doors failed for {name} and is off: {ex}");
                 await (player.Commands ?? Program.Commands(player)).Reply("Auto doors failed and is off; see the server log.");
             }
