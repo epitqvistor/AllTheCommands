@@ -125,8 +125,8 @@ public sealed class SocketEditorTests
         Assert.DoesNotContain("id = socket_0_button;", ui);
     }
 
-    /// <summary>Each socket's orbs are drawn from the sprite of their colour (gen_ui_art.py), so the one SocketPicker shows
-    /// looks like it; a link's two bars likewise.</summary>
+    /// <summary>Each socket's orbs are the game's own item socket of their colour (and gen_ui_art.py's empty one), so the one
+    /// SocketPicker shows looks like the item's; a link is the game's own, an unlinked gap our dot.</summary>
     [Theory]
     [InlineData("FoulbornTab.ui")]
     [InlineData("FoulbornTabCompact.ui")]
@@ -140,13 +140,23 @@ public sealed class SocketEditorTests
             return ui[at..ui.IndexOf("end", at, StringComparison.Ordinal)];
         }
         const string Own = "Art/2DArt/UIImages/Mods/all-the-commands/";
+        const string Game = "Art/2DArt/UIImages/InGame/";
+        var stock = new Dictionary<char, string>
+        {
+            ['R'] = "ItemsSocketRed", ['G'] = "ItemsSocketGreen", ['B'] = "ItemsSocketBlue", ['W'] = "ItemsSocketWhite",
+            ['A'] = "AbyssSocket", ['D'] = "DelveSocket",
+        };
         for (int i = 0; i < SocketEditor.Most; i++)
         {
             foreach (char colour in SocketPicker.Orbs)
-                Assert.Contains($"normal_image = \"{Own}Socket{colour}Normal\";", Images($"socket_{i}_{colour}_button"));
+                Assert.Contains(colour == 'E' ? $"normal_image = \"{Own}SocketENormal\";" : $"normal_image = \"{Game}{stock[colour]}\";",
+                    Images($"socket_{i}_{colour}_button"));
             if (i == SocketEditor.Most - 1) continue;
-            Assert.Contains($"hover_image = \"{Own}LinkOnHover\";", Images($"link_{i}_on_button"));
+            Assert.Contains($"hover_image = \"{Game}ItemsSocketConnection\";", Images($"link_{i}_on_button"));
             Assert.Contains($"pressed_image = \"{Own}LinkOffPressed\";", Images($"link_{i}_off_button"));
+            // The link is drawn over the sockets it joins: after the last orb.
+            Assert.True(ui.IndexOf($"id = link_{i}_on_button;", StringComparison.Ordinal)
+                        > ui.IndexOf("id = socket_5_E_button;", StringComparison.Ordinal));
         }
     }
 

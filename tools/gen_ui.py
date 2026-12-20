@@ -128,6 +128,19 @@ def image_button(id, x, y, wd, h, art, hidden=False):
                  *(f'{state.lower()}_image = "{SKIN}{art}{state}";' for state in ('Normal', 'Hover', 'Pressed')), hidden=hidden)
 
 
+# The game's own item sockets and link (art/uiimages1.txt, 3.29.3c): named, never copied.
+STOCK_SOCKETS = {'R': 'ItemsSocketRed', 'G': 'ItemsSocketGreen', 'B': 'ItemsSocketBlue', 'W': 'ItemsSocketWhite',
+                 'A': 'AbyssSocket', 'D': 'DelveSocket'}
+STOCK_LINK = 'ItemsSocketConnection'          # 61 x 24
+
+
+def stock_button(id, x, y, wd, h, image, hidden=False):
+    """A Button drawn from one of the game's own images in every state."""
+    return block('Button', id, x, y, wd, h, 'mouse_enabled = true;', 'draw_mode = DrawModeStretched;',
+                 *(f'{state}_image = "Art/2DArt/UIImages/InGame/{image}";' for state in ('normal', 'hover', 'pressed')),
+                 hidden=hidden)
+
+
 def button(id, x, y, wd, h, text, primary=False, font=SMALLSC, gems=None, lit=False):
     """lit: with a {id}_highlight the code shows while what it switches is on. gems: how far from the middle a tab's main action has its two gems; by default they are at its edges."""
     edge, colour = (ACCENT_BRIGHT, 'rgb( 255, 255, 255 )') if primary else (BUTTON_EDGE, TEXT)
@@ -590,25 +603,28 @@ def item_tab(W, S, P, suffix):
                 frame(f'class_popup_host_{i}', 5 + i * 300, 5, 300, 16 * ROW).leaf()
         # Free mode's socket editor (SocketPicker): over the preview column, its bottom just above sockets_button. A click
         # on a socket changes its colour, one between two links them; the box takes the layout as text.
-        # Each socket is seven orbs on top of each other (gen_ui_art.py: Socket<R G B W A D E>), the code shows the one of
-        # its colour (E: the next free socket); each gap two bars (LinkOn, LinkOff), and its letter under it.
+        # Each socket is seven orbs on top of each other (the game's own item sockets, and gen_ui_art.py's SocketE for the
+        # next free one), the code shows the one of its colour, with its letter under it. Each gap has the game's link
+        # (overlapping both sockets, as on an item) or gen_ui_art.py's LinkOff dot; they come after every orb, so on top.
         PI = P - 48
         SH = 314
-        ORB, GAP = 54, 32
+        ORB, GAP = 54, 24
+        LW, LH = 50, 20                                  # the link's own shape, 61 x 24
         with popup('socket_popup', R - P + 24, TOP + 848 - SH - 8, PI, SH):
             label('socket_caption', 10, 8, PI - 20, 28, 'Click a socket to change its colour', SMALL, MUTED, align='MiddleCentre')
             label('socket_caption_links', 10, 36, PI - 20, 28, 'Click the gap between two to link them', SMALL, MUTED,
                   align='MiddleCentre')
-            x = (PI - 6 * ORB - 5 * GAP) // 2
+            x0 = (PI - 6 * ORB - 5 * GAP) // 2
             for i in range(6):                          # SocketEditor.Most
-                for colour in 'RGBWADE':
-                    image_button(f'socket_{i}_{colour}_button', x, 70, ORB, ORB, f'Socket{colour}', hidden=True).leaf()
+                x = x0 + i * (ORB + GAP)
+                for colour in 'RGBWAD':
+                    stock_button(f'socket_{i}_{colour}_button', x, 70, ORB, ORB, STOCK_SOCKETS[colour], hidden=True).leaf()
+                image_button(f'socket_{i}_E_button', x, 70, ORB, ORB, 'SocketE', hidden=True).leaf()
                 label(f'socket_{i}_letter', x, 126, ORB, 28, '', SMALL, MUTED, align='MiddleCentre', passive=True)
-                x += ORB
-                if i < 5:
-                    for state in ('On', 'Off'):
-                        image_button(f'link_{i}_{state.lower()}_button', x, 83, GAP, 28, f'Link{state}', hidden=True).leaf()
-                    x += GAP
+            for i in range(5):
+                mid = x0 + i * (ORB + GAP) + ORB + GAP // 2
+                stock_button(f'link_{i}_on_button', mid - LW // 2, 70 + (ORB - LH) // 2, LW, LH, STOCK_LINK, hidden=True).leaf()
+                image_button(f'link_{i}_off_button', mid - GAP // 2, 83, GAP, 28, 'LinkOff', hidden=True).leaf()
             textbox('socket_text_box', 10, 166, PI - 168, 46)
             button('socket_use_button', PI - 150, 166, 140, 46, 'Use text')
             (bx, bw), (cx2, cw) = row_of(10, PI - 20, 2)
