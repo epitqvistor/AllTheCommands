@@ -42,4 +42,16 @@ public sealed class SocketInputTests
         Assert.Contains("'X'", error);
         Assert.Contains("R G B W A D", error);
     }
+
+    [Fact]
+    public void The_box_is_written_only_when_the_drafts_sockets_change()
+    {
+        // The box starts empty, as an empty draft; text the player is typing is not the draft's, so an unrelated
+        // redraw (a settled item level) must not write over it.
+        var shown = new ShownValue();
+        Assert.False(shown.Changed(""));
+        Assert.True(shown.Changed("RRGB"));
+        Assert.False(shown.Changed("RRGB"));
+        Assert.True(shown.Changed(""));
+    }
 }

@@ -33,6 +33,7 @@ public sealed class ItemPreviewPanel : IDisposable
     private readonly PolledTextBox _itemLevel, _quality, _sockets;
     /// <summary>Free mode: the Sockets row (gen_ui.py: sockets_group).</summary>
     private readonly IUiControl? _socketsGroup;
+    private readonly ShownValue _shownSockets = new();
     private readonly DropList _rarity;
     private readonly IUiControl? _rarityHost;
     private readonly List<IDisposable> _tooltips = [];
@@ -226,7 +227,7 @@ public sealed class ItemPreviewPanel : IDisposable
         string? art = draft.HasItem ? draft.Unique?.ArtPath ?? draft.Base?.ArtPath : null;
         _art.Show(art, draft.Base?.Width ?? 1, draft.Base?.Height ?? 1);
         _quality.Write(draft.Quality.ToString(CultureInfo.InvariantCulture));
-        if (_sockets.Seen != draft.Sockets) _sockets.Write(draft.Sockets);
+        if (_shownSockets.Changed(draft.Sockets)) _sockets.Write(draft.Sockets);
         if (_rarityHost is not null) _rarityHost.Visible = draft.Mode == FoulbornMode.Base;
         string[] rarities = draft.Free ? FreeRarities : Rarities;
         if (_uniqueOffered != draft.Free)

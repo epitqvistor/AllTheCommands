@@ -40,3 +40,20 @@ public static class SocketInput
         return string.Join(' ', words);
     }
 }
+
+/// <summary>
+/// The value a box last showed from the draft. A box is written only when the draft's value changes, so text the
+/// player is still typing (not yet the draft's) is not written over when something else redraws the panel.
+/// </summary>
+public sealed class ShownValue
+{
+    private string _shown = "";
+
+    /// <summary>True, and remembered, when <paramref name="value"/> is not what the box last showed.</summary>
+    public bool Changed(string value)
+    {
+        if (value == _shown) return false;
+        _shown = value;
+        return true;
+    }
+}
