@@ -24,7 +24,7 @@ TEXTURE = 'Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Ui.dds
 SIZE = 512
 # The socket editor's orbs and links (SocketPicker): a texture of their own, as the first one is full.
 SOCKET_TEXTURE = 'Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Sockets.dds'
-SOCKET_SIZE = (512, 256)
+SOCKET_SIZE = (256, 128)
 LINE = 2        # how thick the borders are: a 1-unit line is under a pixel at 1440p and below, and some were not drawn
 GUTTER = 4      # free pixels around a sprite, filled with its own edge, so scaling never mixes in a neighbour
 
@@ -297,12 +297,11 @@ STATES = ('Normal', 'Hover', 'Pressed')
 
 
 def socket_sprites():
-    for colour in 'RGBWADE':
-        for state in STATES:
-            yield f'Socket{colour}{state}', 'clear', orb(colour, state)
-    for on in (True, False):
-        for state in STATES:
-            yield f'Link{"On" if on else "Off"}{state}', 'clear', link(on, state)
+    """The empty socket and the unlinked gap: the filled sockets and the link are the game's own (gen_ui.py)."""
+    for state in STATES:
+        yield f'SocketE{state}', 'clear', orb('E', state)
+    for state in STATES:
+        yield f'LinkOff{state}', 'clear', link(False, state)
 
 
 def pack(art_list=None, size=(SIZE, SIZE)):
