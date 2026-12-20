@@ -242,9 +242,12 @@ public sealed partial class WindowLayoutTests
         Assert.Equal(ItemCardFlow.PropertiesTop(free: false), One("props_group").Y);
         Assert.Equal((ItemCardFlow.Left(at), ItemCardFlow.Top), (One("preview_header").X, One("preview_header").Y));
         // Free mode: the Sockets row, between the item properties (moved up for it) and the Vestigial and Foulborn row.
-        Box sockets = One("sockets_group");
+        // Siblings of the panel, as the Vestigial and Foulborn buttons are: no hidden frame around them, whose children
+        // the game did not report under the mouse (the row's help tooltip never showed).
+        Assert.DoesNotContain(items, b => b.Id == "sockets_group");
+        Box sockets = One("sockets_box_edge");
         Assert.Equal(ItemCardFlow.SocketsTop, sockets.Y);
-        Assert.Equal(sockets, One("sockets_box").Parent);
+        Assert.All(new[] { "sockets_caption", "sockets_box_edge", "sockets_hint" }, id => Assert.Equal(preview, One(id).Parent));
         Assert.True(ItemCardFlow.PropertiesTop(free: true) + ItemCardFlow.PropertiesHeight <= ItemCardFlow.SocketsTop);
         Assert.True(sockets.Y + sockets.Height <= One("vestigial_button").Y);
         // Siblings of a panel do not overlap (a hidden twin, a border behind a box and the item card aside).

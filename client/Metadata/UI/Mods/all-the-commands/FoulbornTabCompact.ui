@@ -3978,55 +3978,52 @@ begin Frame
 			end
 		end
 
-		begin Frame
-			id = sockets_group;
+		begin Label
+			id = sockets_caption;
 			location = 24, 794;
-			size = 558, 46;
+			size = 146, 46;
 			visible = false;
+			auto_size = false;
+			text_align = MiddleLeft;
+			font = Fonts.SmallNormalSC;
+			foreground_colour = rgb( 224, 207, 198 );
+			text = "Sockets";
+		end
 
-			begin Label
-				id = sockets_caption;
-				location = 0, 0;
-				size = 146, 46;
-				auto_size = false;
-				text_align = MiddleLeft;
-				font = Fonts.SmallNormalSC;
-				foreground_colour = rgb( 224, 207, 198 );
-				text = "Sockets";
-			end
+		begin Frame
+			id = sockets_box_edge;
+			location = 174, 794;
+			size = 220, 46;
+			visible = false;
+			mouse_enabled = false;
+			background_colour = argb( 255, 7, 5, 5 );
+			border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+			border_position = inside;
+		end
 
-			begin Frame
-				id = sockets_box_edge;
-				location = 150, 0;
-				size = 220, 46;
-				mouse_enabled = false;
-				background_colour = argb( 255, 7, 5, 5 );
-				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
-				border_position = inside;
-			end
+		begin TextBox
+			id = sockets_box;
+			location = 180, 796;
+			size = 208, 42;
+			visible = false;
+			font = Fonts[ "TextBox" ].Normal;
+			caret_colour = Colours.White;
+			foreground_colour = rgb( 255, 246, 238 );
+			background_colour = argb( 0, 0, 0, 0 );
+			pixel_border_colour = argb( 0, 0, 0, 0 );
+			text = "";
+		end
 
-			begin TextBox
-				id = sockets_box;
-				location = 156, 2;
-				size = 208, 42;
-				font = Fonts[ "TextBox" ].Normal;
-				caret_colour = Colours.White;
-				foreground_colour = rgb( 255, 246, 238 );
-				background_colour = argb( 0, 0, 0, 0 );
-				pixel_border_colour = argb( 0, 0, 0, 0 );
-				text = "";
-			end
-
-			begin Label
-				id = sockets_hint;
-				location = 384, 0;
-				size = 174, 46;
-				auto_size = false;
-				text_align = MiddleLeft;
-				font = Fonts.SmallNormal;
-				foreground_colour = rgb( 224, 207, 198 );
-				text = "e.g. RRGB BB";
-			end
+		begin Label
+			id = sockets_hint;
+			location = 408, 794;
+			size = 174, 46;
+			visible = false;
+			auto_size = false;
+			text_align = MiddleLeft;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 224, 207, 198 );
+			text = "e.g. RRGB BB";
 		end
 
 		begin Button

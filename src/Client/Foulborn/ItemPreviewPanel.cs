@@ -31,8 +31,8 @@ public sealed class ItemPreviewPanel : IDisposable
     private readonly ScrollingList _list;
     private readonly ILabel? _name, _base, _status, _corruptCaption, _generateCaption;
     private readonly PolledTextBox _itemLevel, _quality, _sockets;
-    /// <summary>Free mode: the Sockets row (gen_ui.py: sockets_group).</summary>
-    private readonly IUiControl? _socketsGroup;
+    /// <summary>Free mode: the Sockets row's caption, box, box border and hint (gen_ui.py).</summary>
+    private readonly List<IUiControl> _socketsRow = [];
     private readonly ShownValue _shownSockets = new();
     private readonly DropList _rarity;
     private readonly IUiControl? _rarityHost;
@@ -120,7 +120,8 @@ public sealed class ItemPreviewPanel : IDisposable
         _quality = new PolledTextBox(layout.Require<ITextBox>("quality_box"), 2, delay: 0.8f);
         _itemLevel.Settled += _ => ApplyProperties();
         _quality.Settled += _ => ApplyProperties();
-        _socketsGroup = layout.Find<IUiControl>("sockets_group");
+        foreach (string id in new[] { "sockets_caption", "sockets_box", "sockets_box_edge", "sockets_hint" })
+            if (layout.Find<IUiControl>(id) is { } part) _socketsRow.Add(part);
         _sockets = new PolledTextBox(layout.Require<ITextBox>("sockets_box"), SocketInput.MaxLength, delay: 0.8f);
         _sockets.Settled += _ => ApplySockets();
         // What the letters mean (A abyssal, D delve) and how to link them, on the row's caption and hint.
@@ -205,7 +206,7 @@ public sealed class ItemPreviewPanel : IDisposable
     {
         if (_vestigialButton is not null) _vestigialButton.Visible = _free && !_whole;
         if (_foulbornButton is not null) _foulbornButton.Visible = _free && !_whole;
-        if (_socketsGroup is not null) _socketsGroup.Visible = _free && !_whole;
+        foreach (IUiControl part in _socketsRow) part.Visible = _free && !_whole;
     }
 
     /// <summary>The name plate, as wide as the card.</summary>

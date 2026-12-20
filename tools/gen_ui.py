@@ -573,10 +573,10 @@ def item_tab(W, S, P, suffix):
                 button('corrupt_button', rx, 104, half, 46, 'Corrupted: no')
             # Free mode only: the item's sockets (SocketInput) and its Vestigial and Foulborn flags, set by hand;
             # props_group moves up for them (ItemCardFlow.PropertiesTop, SocketsTop).
-            with frame('sockets_group', 24, 794, I, 46, hidden=True):
-                label('sockets_caption', 0, 0, 146, 46, 'Sockets')
-                textbox('sockets_box', 150, 0, 220, 46)
-                label('sockets_hint', 384, 0, I - 384, 46, 'e.g. RRGB BB', SMALL, MUTED)
+            # Loose, as the Vestigial button is: the game did not report the children of a hidden frame under the mouse.
+            label('sockets_caption', 24, 794, 146, 46, 'Sockets', hidden=True)
+            textbox('sockets_box', 24 + 150, 794, 220, 46, hidden=True)
+            label('sockets_hint', 24 + 384, 794, I - 384, 46, 'e.g. RRGB BB', SMALL, MUTED, hidden=True)
             button('vestigial_button', 24 + lx, 848, half, 46, 'Vestigial: no')
             button('foulborn_button', 24 + rx, 848, half, 46, 'Foulborn: auto')
             button('reset_button', 24 + lx, 902, half, 46, 'Reset')

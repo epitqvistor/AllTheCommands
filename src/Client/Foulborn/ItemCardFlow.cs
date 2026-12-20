@@ -26,7 +26,7 @@ public sealed record ItemCardFlow(float Height, float ListTop, float ListHeight,
     public const float PropertiesHeight = 150f;
     public static float PropertiesTop(bool free) => free ? 634f : 732f;
 
-    /// <summary>Free mode: the Sockets row's top (gen_ui.py: sockets_group).</summary>
+    /// <summary>Free mode: the Sockets row's top (gen_ui.py: sockets_caption, sockets_box, sockets_hint).</summary>
     public const float SocketsTop = 794f;
 
     /// <summary>The line about typed modifiers, and in free mode its box.</summary>
