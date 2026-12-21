@@ -78,7 +78,7 @@ public sealed class FoulbornGatewayHost(Func<string, Player?> playerOf, Action<s
             item = ItemCatalog.Create(found.Type) with
             {
                 GemExperience = experience, GemVariant = found.Variant.Index, Quality = (byte)Math.Clamp(code.Quality, 0, 100),
-                Corrupted = level > found.Gem.MaxLevel,
+                Corrupted = code.Corrupted || level > found.Gem.MaxLevel,
             };
             (type, label) = (found.Type, $"{found.Variant.Name} {level}/{code.Quality}" + (level < code.GemLevel ? $" (the highest it goes is {level})" : ""));
         }

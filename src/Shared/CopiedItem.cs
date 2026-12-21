@@ -34,6 +34,8 @@ public sealed partial record CopiedItem(string Rarity, IReadOnlyList<string> Nam
             return null;
         }
         string rarity = RarityLine().Match(lines[rarities[0]]).Groups[1].Value.Trim().ToLowerInvariant();
+        // Path of Building's word for a foil unique.
+        if (rarity == "relic") rarity = "unique";
         int named = rarity is "rare" or "unique" ? 2 : 1;
         var names = lines.Skip(rarities[0] + 1).Take(named).TakeWhile(l => !l.StartsWith("--", StringComparison.Ordinal) && !l.Contains(':')).ToList();
         if (names.Count == 0)
@@ -41,6 +43,15 @@ public sealed partial record CopiedItem(string Rarity, IReadOnlyList<string> Nam
             error = "The copied item has no name.";
             return null;
         }
+        // A Vaal gem has the normal gem's name under its rarity, and its own alone in a later section.
+        if (rarity == "gem")
+            for (int i = rarities[0] + 2; i < lines.Length; i++)
+                if (lines[i].StartsWith("Vaal ", StringComparison.OrdinalIgnoreCase) && lines[i - 1].StartsWith("--", StringComparison.Ordinal)
+                    && (i + 1 == lines.Length || lines[i + 1].StartsWith("--", StringComparison.Ordinal)))
+                {
+                    names = [lines[i]];
+                    break;
+                }
 
         string? Value(string property) => lines.FirstOrDefault(l => l.StartsWith(property + ":", StringComparison.OrdinalIgnoreCase))?[(property.Length + 1)..].Trim();
         int Number(string property, int fallback) => Value(property) is { } v && Digits().Match(v) is { Success: true } m

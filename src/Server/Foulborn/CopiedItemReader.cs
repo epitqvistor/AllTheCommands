@@ -48,16 +48,14 @@ public static class CopiedItemReader
         explicits = [.. explicits.SelectMany(m => Named(m, catalog.Word))];
         var mods = new List<FoulbornItemCode.Mod>();
         var problems = new List<FbTextMod>();
-        // The lines of one kind together: each kind has its own modifiers that are looked at first.
-        for (int at = 0, end; at < item.Mods.Count; at = end)
+        // The lines of one kind together, wherever they are: each kind has its own modifiers that are looked at first, and
+        // is read once.
+        foreach (var kind in item.Mods.Take(MaxLines).GroupBy(l => (Tag: ModTextLines.TagOf(l), Fractured: ModTextLines.IsFractured(l))))
         {
-            string tag = ModTextLines.TagOf(item.Mods[at]);
-            bool fractured = ModTextLines.IsFractured(item.Mods[at]);
-            for (end = at + 1; end < item.Mods.Count && ModTextLines.TagOf(item.Mods[end]) == tag
-                && ModTextLines.IsFractured(item.Mods[end]) == fractured; end++) { }
+            var (tag, fractured) = kind.Key;
             IReadOnlyList<FbModInfo> own = tag switch { ModTextLines.Implicit => implicits, "" => explicits, _ => [] };
             var scope = Scope(catalog, baseId, unique, item.ItemLevel, free: true, tag, own);
-            foreach (FbTextMod read in ModTextMatcher.Match([.. item.Mods.Skip(at).Take(end - at)], scope))
+            foreach (FbTextMod read in ModTextMatcher.Match([.. kind], scope))
             {
                 if (read.Candidates.Count == 0)
                 {
@@ -65,12 +63,14 @@ public static class CopiedItemReader
                     bool scaling = own.Any(m => m.Stats.Any(s => FoulbornProtocol.IsScalingStat(s.Stat)) && m.Lines.Any(l => ModTextMatcher.Parse(l).Template == template));
                     problems.Add(scaling ? read with { Problem = "Free mode takes no modifier that scales the item's others.", Suggestions = [] } : read);
                 }
-                else if (mods.Count >= FoulbornProtocol.MaxFreeSpecMods) problems.Add(read with { Problem = $"At most {FoulbornProtocol.MaxFreeSpecMods} modifiers." });
+                else if (mods.Count >= FoulbornProtocol.MaxFreeSpecMods) problems.Add(read with { Candidates = [], Problem = $"At most {FoulbornProtocol.MaxFreeSpecMods} modifiers." });
                 else
                     mods.Add(new FoulbornItemCode.Mod(read.Candidates[0].Mod.Id, tag == ModTextLines.Implicit, read.Candidates[0].Values,
-                        fractured && tag.Length == 0, Enchant: tag == ModTextLines.Enchant, Scourge: tag == ModTextLines.Scourge));
+                        fractured && tag.Length == 0, Enchant: tag == ModTextLines.Enchant, Scourge: tag is ModTextLines.Scourge or ModTextLines.Crucible));
             }
         }
+        if (item.Mods.Count > MaxLines)
+            problems.Add(new FbTextMod(item.Mods[MaxLines], [], $"This line and what follows was not read: at most {MaxLines} lines are.", []));
         // What the item never words (a unique's silent modifiers) is not in the text: it is kept.
         void KeepSilent(IEnumerable<FbModInfo> own, bool isImplicit)
         {
@@ -83,6 +83,9 @@ public static class CopiedItemReader
         return new Result(new FoulbornItemCode(unique.Length > 0 ? unique : null, unique.Length > 0 ? null : baseId, item.Rarity,
             item.ItemLevel, item.Quality, item.Corrupted, vestigial, foulborn ? true : null, item.States, item.Sockets, mods), problems, null);
     }
+
+    /// <summary>Most modifier lines read of one item (no real one has nearly as many).</summary>
+    public const int MaxLines = FoulbornProtocol.MaxFreeSpecMods;
 
     /// <summary>Most values of one stat that are worded one by one.</summary>
     private const int MaxNamed = 20;
@@ -123,14 +126,16 @@ public static class CopiedItemReader
         {
             ModTextLines.Implicit => unique.Length > 0 ? [[FoulbornPool.Corrupted], [FoulbornPool.UniqueImplicit]]
                 : [[FoulbornPool.Eldritch], [FoulbornPool.Corrupted], [FoulbornPool.UniqueImplicit]],
-            ModTextLines.Enchant or ModTextLines.Scourge => [],
+            ModTextLines.Enchant or ModTextLines.Scourge or ModTextLines.Crucible => [],
             _ => unique.Length > 0
                 ? [[FoulbornPool.Mutated], [FoulbornPool.Affix], [FoulbornPool.UniqueImplicit], [FoulbornPool.Corrupted]]
                 : [[FoulbornPool.Affix, FoulbornPool.Essence], [FoulbornPool.Eldritch], [FoulbornPool.UniqueImplicit], [FoulbornPool.Corrupted]],
         };
         return new ModTextMatcher.Scope([.. groups.Select(g => g.Select(p => (p, Pool(p))).ToList())],
             tag == ModTextLines.Scourge && Pool(FoulbornPool.AnyScourge) is { Count: > 0 } scourge ? scourge : Pool(FoulbornPool.AnyExplicit),
-            catalog.Word, free, free ? catalog.Carriers : null, own);
+            catalog.Word, free, free ? catalog.Carriers : null, own,
+            // Read only for a line marked as one.
+            () => (Pool(FoulbornPool.AnyCrucible), Pool(FoulbornPool.Crucible).Select(m => m.Id).ToHashSet(StringComparer.Ordinal)));
     }
 
     /// <summary>The unique of that name whose version (variant, legacy roll) reads most like the copied lines; the current
