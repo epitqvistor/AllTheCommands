@@ -16,6 +16,9 @@ public static partial class ModTextMatcher
     /// <summary>Most modifiers offered for one line, and most suggestions for one that is not understood.</summary>
     private const int MaxCandidates = 3, MaxSuggestions = 3;
 
+    /// <summary>Most lines of one request that suggestions are looked for (each is compared with every modifier).</summary>
+    private const int MaxSuggested = 10;
+
     /// <summary>Most modifiers worded to check one line in free mode's stat fallback (each is worded once).</summary>
     private const int MaxCarriersTried = 50;
 
@@ -107,6 +110,16 @@ public static partial class ModTextMatcher
     // The all-modifiers list is made once per league, so its index is too.
     private static readonly ConditionalWeakTable<IReadOnlyList<FbModInfo>, Index> AnyIndexes = new(), CrucibleIndexes = new();
 
+    /// <summary>How many of these lines, from the first, are one modifier that not all of them are alone (1: none).</summary>
+    public static int OneModifier(IReadOnlyList<string> lines, IReadOnlyList<FbModInfo> mods, Func<FbModInfo, IReadOnlyList<int>, IReadOnlyList<string>> word)
+    {
+        var index = AnyIndexes.GetValue(mods, l => new Index(l, word));
+        var templates = lines.Take(index.MaxLines).Select(l => Parse(l).Template).ToList();
+        for (int n = templates.Count; n > 1; n--)
+            if (index.Find(string.Join('\n', templates.Take(n))).Count > 0 && templates.Take(n).Any(t => index.Find(t).Count == 0)) return n;
+        return 1;
+    }
+
     public static IReadOnlyList<FbTextMod> Match(IReadOnlyList<string> lines, Scope scope)
     {
         var any = AnyIndexes.GetValue(scope.AnyMods, l => new Index(l, scope.Word));
@@ -129,6 +142,7 @@ public static partial class ModTextMatcher
             else parsed.AddRange(read);
         }
 
+        int suggested = 0;
         var results = new List<FbTextMod>();
         for (int i = 0; i < parsed.Count;)
         {
@@ -240,12 +254,13 @@ public static partial class ModTextMatcher
             return Unknown(line, wanted, own);
         }
 
-        static FbTextMod Unknown(string line, Parsed wanted, Index index)
+        FbTextMod Unknown(string line, Parsed wanted, Index index)
         {
             if (index.Find(wanted.Template) is { Count: > 0 } known)
                 return new FbTextMod(line, [], "That modifier exists, but not with those numbers:", [string.Join(" / ", known[0].Lines)]);
             if (index.Part(wanted.Template) is { } part)
                 return new FbTextMod(line, [], "It comes only together with other lines:", [string.Join(" / ", part.Lines)]);
+            if (suggested++ >= MaxSuggested) return new FbTextMod(line, [], "No such modifier.", []);
             var near = index.Suggest(wanted.Template).Select(l => WithNumbers(l, wanted.Numbers)).ToList();
             return new FbTextMod(line, [], near.Count > 0 ? "No such modifier. Did you mean:" : "No such modifier.", near);
         }

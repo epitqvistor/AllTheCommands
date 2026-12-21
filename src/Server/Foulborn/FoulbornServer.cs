@@ -15,7 +15,7 @@ public sealed class FoulbornServer : IDisposable
     private readonly IFoulbornHost _host;
     private readonly Action<string> _log;
     private readonly List<IDisposable> _subscriptions = [];
-    private readonly ConcurrentDictionary<string, byte> _building = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> _building = new(StringComparer.Ordinal), _reading = new(StringComparer.Ordinal);
     private readonly ServerAccess _access;
     private readonly bool _allowFree;
 
@@ -297,9 +297,14 @@ public sealed class FoulbornServer : IDisposable
                 return Refused(error ?? "The game data is not loaded.");
             if (!_allowFree) return Refused(FreeModeOff);
             if (request.Text is { Length: > FoulbornProtocol.MaxCodeLength }) return Refused($"The copied item is longer than {FoulbornProtocol.MaxCodeLength} characters.");
-            if (CopiedItem.Parse(request.Text, out error) is not { } item) return Refused(error ?? "That is no copied item.");
-            var read = CopiedItemReader.Read(item, catalog);
-            return new FbItemTextResponse(request.RequestId, read.Code?.Write(), read.Problems, read.Error);
+            if (!_reading.TryAdd(connectionId, 0)) return Refused("Another copied item is still being read.");
+            try
+            {
+                if (CopiedItemReader.Parse(request.Text, catalog, out error) is not { } item) return Refused(error ?? "That is no copied item.");
+                var read = CopiedItemReader.Read(item, catalog);
+                return new FbItemTextResponse(request.RequestId, read.Code?.Write(), read.Problems, read.Error);
+            }
+            finally { _reading.TryRemove(connectionId, out _); }
         }, ex => new FbItemTextResponse(request.RequestId, null, [], ex.Message));
 
     /// <summary>Checks the spec against the game data and the rules (<see cref="FoulbornRules"/>), then builds it.</summary>

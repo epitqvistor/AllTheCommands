@@ -680,7 +680,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _pendingHeldId = null;
         StartImport(code);
         _unread = response.Problems;
-        foreach (FbTextMod p in _unread) _context.Logger.Warn($"[import] not read: {p.Line}: {p.Problem}");
+        foreach (FbTextMod p in _unread) _context.Logger.Warn($"[import] not read, or not in full: {p.Line}: {p.Problem}");
     }
 
     /// <summary>The loaded item's lines that were left out, listed over the preview; what to add to the message.</summary>
@@ -689,8 +689,8 @@ public sealed class FoulbornCreatorTab : ITabPage
         if (_unread.Count == 0) return "";
         var unread = _unread;
         _unread = [];
-        _preview?.CustomResult($"Not read: {unread.Count} line(s) (listed above).", Theme.Warning, unread);
-        return $" {unread.Count} line(s) of the copied item were not read.";
+        _preview?.CustomResult($"Not read, or not in full: {unread.Count} line(s) (listed above).", Theme.Warning, unread);
+        return $" {unread.Count} line(s) of the copied item were not read in full.";
     }
 
     private void Arm(string text)

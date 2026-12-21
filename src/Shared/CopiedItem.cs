@@ -9,10 +9,11 @@ namespace DualMod.AllTheCommands.Shared;
 /// </summary>
 /// <param name="Rarity">normal, magic, rare, unique, or gem, currency, "divination card"...</param>
 /// <param name="Names">The lines under the rarity: the name and the base, or one line of both.</param>
-/// <param name="Quality">0 for a catalyst's: the modifiers are copied with it already in their values.</param>
+/// <param name="Quality">0 for a catalyst's: the game copies the modifiers with it already in their values.</param>
+/// <param name="Catalyst">Path of Building's catalyst ("Abrasive 20%"), which it writes the modifiers without; or null.</param>
 /// <param name="Sockets">As an item code has them ("RGB B"), or null when the text names none.</param>
 /// <param name="Level">A gem's level.</param>
-public sealed partial record CopiedItem(string Rarity, IReadOnlyList<string> Names, int ItemLevel, int Quality, bool CatalystQuality,
+public sealed partial record CopiedItem(string Rarity, IReadOnlyList<string> Names, int ItemLevel, int Quality, string? Catalyst,
     bool Corrupted, bool Vestigial, IReadOnlyList<string> States, string? Sockets, int Level, IReadOnlyList<string> Mods)
 {
     /// <summary>Whether a text is a copied item: it has a "Rarity:" line, with at most an item class before it.</summary>
@@ -23,7 +24,8 @@ public sealed partial record CopiedItem(string Rarity, IReadOnlyList<string> Nam
     }
 
     /// <summary>Reads a copied item; null with why when it is not one.</summary>
-    public static CopiedItem? Parse(string? text, out string? error)
+    /// <param name="oneModifier">As <see cref="ModTextLines.Of"/> takes it.</param>
+    public static CopiedItem? Parse(string? text, out string? error, Func<IReadOnlyList<string>, int>? oneModifier = null)
     {
         error = null;
         string[] lines = [.. Lines(text).Where(l => l.Length > 0)];
@@ -37,7 +39,8 @@ public sealed partial record CopiedItem(string Rarity, IReadOnlyList<string> Nam
         // Path of Building's word for a foil unique.
         if (rarity == "relic") rarity = "unique";
         int named = rarity is "rare" or "unique" ? 2 : 1;
-        var names = lines.Skip(rarities[0] + 1).Take(named).TakeWhile(l => !l.StartsWith("--", StringComparison.Ordinal) && !l.Contains(':')).ToList();
+        // The first line is the name whatever it looks like ("Contract: Bunker").
+        var names = lines.Skip(rarities[0] + 1).Take(named).TakeWhile((l, i) => !l.StartsWith("--", StringComparison.Ordinal) && (i == 0 || !ModTextLines.EndsName(l))).ToList();
         if (names.Count == 0)
         {
             error = "The copied item has no name.";
@@ -60,9 +63,10 @@ public sealed partial record CopiedItem(string Rarity, IReadOnlyList<string> Nam
 
         var states = FoulbornStates.All.Where(s => Has(s) || Has(s + " Item")).ToList();
         string? sockets = Value("Sockets") is { Length: > 0 } s ? string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(g => g.Replace("-", ""))) : null;
+        string? catalyst = Value("Catalyst") is { Length: > 0 } c ? $"{c} {Number("CatalystQuality", 20)}%" : null;
         return new CopiedItem(rarity, names, Math.Clamp(Number("Item Level", 84), 1, 100),
-            Math.Min(Number("Quality", 0), FoulbornProtocol.MaxFreeQuality), lines.Any(l => l.StartsWith("Quality (", StringComparison.OrdinalIgnoreCase)),
-            Has("Corrupted"), Has("Vestigial"), states, sockets, Math.Max(1, Number("Level", 1)), ModTextLines.Of(string.Join('\n', lines)));
+            Math.Min(Number("Quality", 0), FoulbornProtocol.MaxFreeQuality), catalyst,
+            Has("Corrupted"), Has("Vestigial") || lines.Any(l => l.Contains("{vestigial}", StringComparison.OrdinalIgnoreCase)), states, sockets, Math.Max(1, Number("Level", 1)), ModTextLines.Of(string.Join('\n', lines), oneModifier));
     }
 
     private static IEnumerable<string> Lines(string? text) => (text ?? "").Split('\n').Select(l => l.Trim('﻿', ' ', '\t', '\r'));

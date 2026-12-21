@@ -11,10 +11,10 @@ namespace DualMod.AllTheCommands.Shared;
 /// </summary>
 internal sealed partial class PobSelection
 {
-    private readonly HashSet<int> _variants = [];
+    private readonly List<int> _variants = [];
     private readonly Dictionary<int, int> _groups = [];
     private readonly int _version;
-    private readonly bool _listed, _grouped;
+    private readonly bool _listed, _grouped, _repeats;
 
     public PobSelection(IReadOnlyList<string> lines)
     {
@@ -37,6 +37,7 @@ internal sealed partial class PobSelection
             }
             else if (Group().Match(line) is { Success: true } g && Id(g.Groups[1].Value) is int group && Id(g.Groups[2].Value) is int of)
                 _groups[group] = of;
+            else if (line.Equals("Allow Duplicate Variants: true", StringComparison.OrdinalIgnoreCase)) _repeats = true;
         }
         _listed = variants > 0 || versions > 0 || variant > 0 || _version > 0 || _groups.Count > 0;
         _grouped = versions > 0 || _version > 0 || _groups.Count > 0;
@@ -45,18 +46,47 @@ internal sealed partial class PobSelection
         if (_version == 0) _version = versions;
     }
 
-    /// <summary>Whether a line is on the item. Marks in a text that lists no variants say nothing.</summary>
-    public bool Takes(string line)
+    /// <summary>How often a line is on the item: more than once when the same variant is chosen again (Mageblood). Marks in
+    /// a text that lists no variants say nothing.</summary>
+    public int Count(string line)
     {
-        if (line.Contains("{disabled}", StringComparison.OrdinalIgnoreCase)) return false;
-        if (!_listed) return true;
+        if (line.Contains("{disabled}", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (!_listed) return 1;
         int[]? variants = Ids(line, "variant");
-        if (!_grouped) return variants is null || variants.Any(_variants.Contains);
-        if (Ids(line, "version") is { } versions && !versions.Contains(_version)) return false;
-        return Ids(line, "group") is { } groups
-            ? variants is not null && groups.Any(g => _groups.TryGetValue(g, out int chosen) && variants.Contains(chosen))
-            : variants is null;
+        if (!_grouped)
+            return variants is null ? 1 : Math.Min(_variants.Count(variants.Contains), _repeats ? int.MaxValue : 1);
+        if (Ids(line, "version") is { } versions && !versions.Contains(_version)) return 0;
+        return (Ids(line, "group") is { } groups
+            ? variants is not null && groups.Any(g => _groups.TryGetValue(g, out int of) && variants.Contains(of))
+            : variants is null) ? 1 : 0;
     }
+
+    /// <summary>The lines with those of one modifier made one ("A / B"): Path of Building writes such a modifier over
+    /// several lines, its marks but for the variant's only on the first, and counts it once.</summary>
+    /// <param name="oneModifier">How many of these lines, from the first, only read together as one modifier (1: none).</param>
+    public static string[] Join(string[] lines, Func<IReadOnlyList<string>, int> oneModifier)
+    {
+        var joined = new List<string>();
+        for (int i = 0; i < lines.Length;)
+        {
+            string marks = Marks(lines[i]);
+            var run = new List<string> { ModTextLines.Untag(lines[i]) };
+            while (run[0].Length > 0 && run.Count < MostLines && i + run.Count < lines.Length && lines[i + run.Count] is var next
+                && Marks(next) == marks && Mark().Replace(next, "").Trim() is { Length: > 0 } words && ModTextLines.Untag(words) == words)
+                run.Add(words);
+            int taken = run.Count > 1 ? Math.Clamp(oneModifier(run), 1, run.Count) : 1;
+            string line = string.Join(" / ", run.Take(taken).Skip(1).Prepend(lines[i]));
+            if (line.Length > ModTextLines.MaxLength) (line, taken) = (lines[i], 1);
+            joined.Add(line);
+            i += taken;
+        }
+        return [.. joined];
+    }
+
+    /// <summary>Most lines tried as one modifier.</summary>
+    private const int MostLines = 8;
+
+    private static string Marks(string line) => string.Concat(Mark().Matches(line).Select(m => m.Value));
 
     /// <summary>Whether a line is one of some variant, version or group only.</summary>
     public static bool IsMarked(string line) => Mark().IsMatch(line);
@@ -80,6 +110,7 @@ internal sealed partial class PobSelection
     [GeneratedRegex(@"^Selected Variant Group:\s*(\d+)\s*=\s*(\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex Group();
 
-    [GeneratedRegex(@"\{(variant|version|group):([\d,\s]*)\}", RegexOptions.IgnoreCase)]
+    // The marks written on every line of a modifier.
+    [GeneratedRegex(@"\{(variant|version|group|modGroup):([^}]*)\}", RegexOptions.IgnoreCase)]
     private static partial Regex Mark();
 }

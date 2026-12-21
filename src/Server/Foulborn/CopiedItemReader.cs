@@ -9,8 +9,20 @@ namespace DualMod.AllTheCommands.Server.Foulborn;
 public static class CopiedItemReader
 {
     /// <param name="Code">The item, or null with <paramref name="Error"/>.</param>
-    /// <param name="Problems">The modifier lines left out.</param>
+    /// <param name="Problems">The modifier lines left out, or read without a part of their values.</param>
     public sealed record Result(FoulbornItemCode? Code, IReadOnlyList<FbTextMod> Problems, string? Error);
+
+    /// <summary>Reads a copied item's text; null with why when it is not one.</summary>
+    public static CopiedItem? Parse(string? text, IFoulbornCatalog catalog, out string? error)
+    {
+        // Read only for an item of Path of Building.
+        IReadOnlyList<FbModInfo> Pool(string pool) => catalog.Bases is [var some, ..] ? catalog.Pool(pool, some.Id, "", 100, out _) ?? [] : [];
+        IReadOnlyList<FbModInfo>? any = null, nodes = null;
+        bool crucible = text?.Contains($"{{{ModTextLines.Crucible}}}", StringComparison.OrdinalIgnoreCase) == true;
+        return CopiedItem.Parse(text, out error, lines => Math.Max(
+            ModTextMatcher.OneModifier(lines, any ??= Pool(FoulbornPool.AnyExplicit), catalog.Word),
+            crucible ? ModTextMatcher.OneModifier(lines, nodes ??= Pool(FoulbornPool.AnyCrucible), catalog.Word) : 1));
+    }
 
     public static Result Read(CopiedItem item, IFoulbornCatalog catalog)
     {
@@ -44,6 +56,7 @@ public static class CopiedItemReader
             (implicits, explicits) = (catalog.BaseDetail(baseId)?.Implicits ?? [], []);
         }
 
+        (IReadOnlyList<FbModInfo> silentImplicits, IReadOnlyList<FbModInfo> silentExplicits) = (implicits, explicits);
         implicits = [.. implicits.SelectMany(m => Named(m, catalog.Word))];
         explicits = [.. explicits.SelectMany(m => Named(m, catalog.Word))];
         var mods = new List<FoulbornItemCode.Mod>();
@@ -55,30 +68,39 @@ public static class CopiedItemReader
             var (tag, fractured) = kind.Key;
             IReadOnlyList<FbModInfo> own = tag switch { ModTextLines.Implicit => implicits, "" => explicits, _ => [] };
             var scope = Scope(catalog, baseId, unique, item.ItemLevel, free: true, tag, own);
-            foreach (FbTextMod read in ModTextMatcher.Match([.. kind], scope))
+            foreach (FbTextMod line in ModTextMatcher.Match([.. kind], scope))
             {
-                if (read.Candidates.Count == 0)
+                if (line.Candidates.Count == 0)
                 {
-                    string template = ModTextMatcher.Parse(read.Line).Template;
+                    string template = ModTextMatcher.Parse(line.Line).Template;
                     bool scaling = own.Any(m => m.Stats.Any(s => FoulbornProtocol.IsScalingStat(s.Stat)) && m.Lines.Any(l => ModTextMatcher.Parse(l).Template == template));
-                    problems.Add(scaling ? read with { Problem = "Free mode takes no modifier that scales the item's others.", Suggestions = [] } : read);
+                    problems.Add(scaling ? line with { Problem = "Free mode takes no modifier that scales the item's others.", Suggestions = [] } : line);
                 }
-                else if (mods.Count >= FoulbornProtocol.MaxFreeSpecMods) problems.Add(read with { Candidates = [], Problem = $"At most {FoulbornProtocol.MaxFreeSpecMods} modifiers." });
+                else if (mods.Count >= FoulbornProtocol.MaxFreeSpecMods) problems.Add(line with { Candidates = [], Problem = $"At most {FoulbornProtocol.MaxFreeSpecMods} modifiers." });
                 else
-                    mods.Add(new FoulbornItemCode.Mod(read.Candidates[0].Mod.Id, tag == ModTextLines.Implicit, read.Candidates[0].Values,
+                    mods.Add(new FoulbornItemCode.Mod(line.Candidates[0].Mod.Id, tag == ModTextLines.Implicit, line.Candidates[0].Values,
                         fractured && tag.Length == 0, Enchant: tag == ModTextLines.Enchant, Scourge: tag is ModTextLines.Scourge or ModTextLines.Crucible));
             }
         }
         if (item.Mods.Count > MaxLines)
             problems.Add(new FbTextMod(item.Mods[MaxLines], [], $"This line and what follows was not read: at most {MaxLines} lines are.", []));
+        // Path of Building writes the values from before these.
+        if (item.Catalyst is { } catalyst)
+            problems.Add(new FbTextMod($"Catalyst: {catalyst}", [], "Path of Building's values are without its catalyst, and so is the item.", []));
+        foreach (string rescaled in item.Mods.Take(MaxLines).Where(ModTextLines.IsRescaled))
+            problems.Add(new FbTextMod(ModTextLines.Untag(rescaled), [], "Read without what the corruption makes of its values.", []));
+        // A keystone's id can be its wording: then it was in the text.
+        var worded = item.Mods.Select(ModTextLines.Untag).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var read = mods.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
         // What the item never words (a unique's silent modifiers) is not in the text: it is kept.
         void KeepSilent(IEnumerable<FbModInfo> own, bool isImplicit)
         {
-            foreach (FbModInfo m in own.Where(m => m.Lines.Count == 0 || (m.Lines.Count == 1 && m.Lines[0] == m.Id)).DistinctBy(m => m.Id))
+            foreach (FbModInfo m in own.Where(m => (m.Lines.Count == 0 || (m.Lines.Count == 1 && m.Lines[0] == m.Id && !worded.Contains(m.Id)))
+                && !read.Contains(m.Id)).DistinctBy(m => m.Id))
                 if (mods.Count < FoulbornProtocol.MaxFreeSpecMods) mods.Add(new FoulbornItemCode.Mod(m.Id, isImplicit, [.. m.Stats.Select(s => s.Max)], false));
         }
-        KeepSilent(implicits, isImplicit: true);
-        KeepSilent(explicits.Where(m => !m.Id.StartsWith("MutatedUnique", StringComparison.Ordinal)), isImplicit: false);
+        KeepSilent(silentImplicits, isImplicit: true);
+        KeepSilent(silentExplicits.Where(m => !m.Id.StartsWith("MutatedUnique", StringComparison.Ordinal)), isImplicit: false);
 
         return new Result(new FoulbornItemCode(unique.Length > 0 ? unique : null, unique.Length > 0 ? null : baseId, item.Rarity,
             item.ItemLevel, item.Quality, item.Corrupted, vestigial, foulborn ? true : null, item.States, item.Sockets, mods), problems, null);
@@ -162,10 +184,19 @@ public static class CopiedItemReader
         string spaced = $" {line} ";
         var named = bases.Where(b => b.Name.Length > 0 && (b.Name.Equals(line, StringComparison.OrdinalIgnoreCase)
             || (item.Rarity == "magic" && spaced.Contains($" {b.Name} ", StringComparison.OrdinalIgnoreCase)))).ToList();
+        // Path of Building tells bases of one name apart: "Two-Stone Ring (Fire/Lightning)".
+        string kind = "";
+        if (named.Count == 0 && line.EndsWith(')') && line.LastIndexOf(" (", StringComparison.Ordinal) is > 0 and var at)
+        {
+            (kind, line) = (line[(at + 2)..^1], line[..at]);
+            named = [.. bases.Where(b => b.Name.Equals(line, StringComparison.OrdinalIgnoreCase))];
+        }
         if (named.Count == 0) return null;
         int longest = named.Max(b => b.Name.Length);
         var lines = item.Mods.Where(l => ModTextLines.TagOf(l) == ModTextLines.Implicit).Select(l => ModTextMatcher.Parse(ModTextLines.Untag(l))).ToList();
-        return named.Where(b => b.Name.Length == longest).MaxBy(b => Likeness(lines, b.ImplicitLines));
+        string[] words = kind.Split(['/', ' '], StringSplitOptions.RemoveEmptyEntries);
+        return named.Where(b => b.Name.Length == longest).OrderByDescending(b => Likeness(lines, b.ImplicitLines))
+            .ThenByDescending(b => words.Count(w => b.ImplicitLines.Any(l => l.Contains(w, StringComparison.OrdinalIgnoreCase)))).First();
     }
 
     /// <summary>How many of the lines these wordings have: 2 for one inside the wording's ranges, 1 for one past them.</summary>
