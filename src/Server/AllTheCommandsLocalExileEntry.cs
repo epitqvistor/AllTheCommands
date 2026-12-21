@@ -212,6 +212,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
                 return null;
 
             IReadOnlyList<ValueOption> list = [.. values.Select(v => new ValueOption(v.Value, v.Detail ?? string.Empty))];
+            if (kind.Equals("item", StringComparison.OrdinalIgnoreCase)) list = ItemSuggestions.FindableByCommand(list);
             if (kind.ToLowerInvariant() is "item" or AllTheCommandsProtocol.UniqueJewelKind or AllTheCommandsProtocol.RadiusJewelKind)
                 list = WithLooks(list);
             _values[kind] = (now, list);

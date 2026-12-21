@@ -42,6 +42,8 @@ public sealed class ServerModTests
 
         public IEnumerable<ValueOption>? GetValues(string kind) => kind == "broken" ? throw new InvalidOperationException("broken") : kind == "item"
             ? [new("Iron Ring", "Metadata/Items/Rings/Ring1"), new("Ring of Iron", "x"), new("Mageblood", "unique", Unique: true), new("Gold Ring", "iron-ish")]
+            : kind == "item_ids"
+            ? [new("A Damnation Ring", "y"), new("Damnation Ring", "z"), new("Metadata/Items/DivinationCards/DivinationCardDamnation", "Damnation")]
             : null;
     }
 
@@ -174,6 +176,16 @@ public sealed class ServerModTests
         Assert.Equal(1, Ask(AllTheCommandsProtocol.UniqueValues).TotalMatches);
         Assert.Equal(["Gold Ring", "Iron Ring", "Ring of Iron"], Ask(AllTheCommandsProtocol.BaseValues).Values.Select(v => v.Value));
         Assert.Equal(4, Ask("").TotalMatches);
+    }
+
+    [Fact]
+    public void A_value_sent_by_its_id_ranks_by_the_name_its_row_shows()
+    {
+        var (mod, _) = Create();
+
+        var response = mod.BuildValues("c1", new ValuesRequest(1, "item_ids", "damnation", 50));
+
+        Assert.Equal(["Metadata/Items/DivinationCards/DivinationCardDamnation", "Damnation Ring", "A Damnation Ring"], response.Values.Select(v => v.Value));
     }
 
     private sealed class FakeRolls : IUniqueRollsHost
