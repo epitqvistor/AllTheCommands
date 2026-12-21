@@ -71,6 +71,27 @@ public static partial class ModTextMatcher
 
         public IReadOnlyList<FbModInfo> Find(string template) => _whole.TryGetValue(template, out var list) ? list : [];
 
+        /// <summary>These lines' places in the order a modifier of exactly them has them, or null when none does.</summary>
+        public int[]? Order(IReadOnlyList<string> templates)
+        {
+            foreach (string whole in _whole.Keys)
+            {
+                string[] wanted = whole.Split('\n');
+                if (wanted.Length != templates.Count) continue;
+                var left = Enumerable.Range(0, templates.Count).ToList();
+                int[] order = [.. wanted.Select(w => left.FindIndex(i => templates[i] == w) is >= 0 and var at ? Take(at) : -1)];
+                if (!order.Contains(-1)) return order;
+
+                int Take(int at)
+                {
+                    int taken = left[at];
+                    left.RemoveAt(at);
+                    return taken;
+                }
+            }
+            return null;
+        }
+
         /// <summary>A modifier of several lines, this being one of them.</summary>
         public FbModInfo? Part(string template) => _part.GetValueOrDefault(template);
 
@@ -137,7 +158,7 @@ public static partial class ModTextMatcher
             double roll = RangeOf(l);
             // The lines of one modifier may be typed as one, the way the lists show them.
             string[] parts = text.Split(" / ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            var read = parts.Select(p => (Text: p, Tag: tag, Read: Parse(p, roll))).ToList();
+            var read = parts.Select(p => (Text: p, Tag: tag, Read: ParseRolled(p, roll))).ToList();
             if (read.Count > 1 && known(Join(read).Read.Template)) parsed.Add(Join(read));
             else parsed.AddRange(read);
         }
@@ -164,6 +185,8 @@ public static partial class ModTextMatcher
             for (int n = Math.Min(Math.Max(crucible?.MaxLines ?? 1, Math.Max(own.MaxLines, any.MaxLines)), parsed.Count - at); n > 1; n--)
             {
                 var run = parsed.Skip(at).Take(n).ToList();
+                // Path of Building has the lines of some of the item's own modifiers in another order than the game.
+                if (first.Order([.. run.Select(t => t.Read.Template)]) is { } order) run = [.. order.Select(o => run[o])];
                 var whole = Join(run);
                 if (!known(whole.Read.Template)
                     || (first.Find(whole.Read.Template).Count == 0 && run.All(t => One(t.Text, t.Tag, t.Read).Candidates.Count > 0))) continue;
@@ -171,7 +194,19 @@ public static partial class ModTextMatcher
                 if (found.Candidates.Count > 0) return (found, n);
                 if (run.Any(t => search.Find(t.Read.Template).Count == 0)) failed ??= (found, n);
             }
+            if (single.Candidates.Count == 0 && PartOfOwn(at) is { } part) return (part, 1);
             return single.Candidates.Count == 0 && failed is { } f ? f : (single, 1);
+        }
+
+        // The item's own modifier of several lines of which the text has only this one.
+        FbTextMod? PartOfOwn(int at)
+        {
+            var (text, tag, read) = parsed[at];
+            if (first.Part(read.Template) is not { } mod || mod.Lines.Select(l => Parse(l).Template).Any(t => t != read.Template && parsed.Any(p => p.Read.Template == t))) return null;
+            var values = Solve(mod, read, (m, v) => [.. scope.Word(m, v).Where(l => Parse(l).Template == read.Template)]);
+            return values is null || values.Any(v => Math.Abs((long)v) > FoulbornProtocol.FreeValueLimit) ? null
+                : new FbTextMod(text, [new FbTextCandidate(tag == ModTextLines.Implicit ? FoulbornPool.AnyImplicit : FoulbornPool.AnyExplicit, mod, values)],
+                    $"The text has only this line of the item's own modifier: {string.Join(" / ", mod.Lines)}", []);
         }
 
         FbTextMod One(string line, string tag, Parsed wanted) => tag == ModTextLines.Crucible ? CrucibleMod(line, wanted) : scope.Free ? FreeMod(line, tag, wanted) : RuledMod(line, tag, wanted);
@@ -285,7 +320,7 @@ public static partial class ModTextMatcher
     {
         if (values.Count != mod.Stats.Count) return found;
         var parts = ModTextLines.Untag(line).Split(" / ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Select(p => Parse(p, RangeOf(line))).ToList();
+            .Select(p => ParseRolled(p, RangeOf(line))).ToList();
         var wanted = new Parsed(string.Join('\n', parts.Select(p => p.Template)), [.. parts.SelectMany(p => p.Numbers)]);
         return Solve(mod, wanted, word, [.. values]) is { } solved
             ? found with { Candidates = [new FbTextCandidate(FoulbornPool.Edit, mod, solved), .. found.Candidates] }
@@ -342,6 +377,8 @@ public static partial class ModTextMatcher
             int[] inside = [.. values.Select((v, i) => v == start[i] ? v : Math.Clamp(v, mod.Stats[i].Min, mod.Stats[i].Max))];
             if (Show(inside).Same(wanted)) return inside;
             if (Show(values).Same(wanted)) return values;
+            // At 0 the game words nothing, but Path of Building writes "0% increased".
+            if (wanted.Numbers.Length > 0 && wanted.Numbers.All(n => n == 0) && values.All(v => v == 0)) return values;
         }
         return null;
     }
@@ -366,14 +403,31 @@ public static partial class ModTextMatcher
                 numbers.Add(Number(m.Value));
                 return "#";
             }
-            string lowText = m.Groups["low"].Value, highText = m.Groups["high"].Value;
-            double low = Number(lowText), high = Number(highText);
-            int digits = Math.Max(Digits(lowText), Digits(highText));
-            double value = Math.Round(low + (high - low) * roll, digits, MidpointRounding.AwayFromZero);
+            double value = Rolled(m, roll);
             numbers.Add(m.Value[0] == '-' ? -value : value);
             return "#";
         });
         return new Parsed(template.ToLowerInvariant(), [.. numbers]);
+    }
+
+    /// <summary>As <see cref="Parse"/>, of a line as Path of Building writes it: a range rolled below 0 says the opposite
+    /// ("(-10-10)% reduced" at -6 is "6% increased").</summary>
+    private static Parsed ParseRolled(string text, double roll) => Parse(Crossing().Replace(text, m =>
+        Rolled(m, roll) is < 0 and var below ? string.Create(CultureInfo.InvariantCulture, $"{-below}% {Opposite(m.Groups["word"].Value)}") : m.Value), roll);
+
+    private static string Opposite(string word) => word.ToLowerInvariant() switch
+    {
+        "increased" => "reduced",
+        "reduced" => "increased",
+        "more" => "less",
+        _ => "more",
+    };
+
+    private static double Rolled(Match range, double roll)
+    {
+        string lowText = range.Groups["low"].Value, highText = range.Groups["high"].Value;
+        double low = Number(lowText), high = Number(highText);
+        return Math.Round(low + (high - low) * roll, Math.Max(Digits(lowText), Digits(highText)), MidpointRounding.AwayFromZero);
     }
 
     private static int Digits(string number)
@@ -415,6 +469,9 @@ public static partial class ModTextMatcher
 
     [GeneratedRegex(@"[+-]?\((?<low>-?\d+(?:\.\d+)?)\s*-\s*(?<high>-?\d+(?:\.\d+)?)\)|(?<![\w.])[+-]?\d+(?:\.\d+)?")]
     private static partial Regex Numbers();
+
+    [GeneratedRegex(@"(?<![-\w.])\((?<low>-?\d+(?:\.\d+)?)\s*-\s*(?<high>-?\d+(?:\.\d+)?)\)% (?<word>increased|reduced|more|less)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Crossing();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

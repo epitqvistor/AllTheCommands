@@ -32,7 +32,9 @@ public sealed partial class PobSelection
                 {
                     case "version": _version = chosen; break;
                     case "variant": variant = chosen; break;
-                    default: _variants.Add(chosen); break;
+                    default:
+                        if (_variants.Count < MostAlternatives) _variants.Add(chosen);
+                        break;
                 }
             }
             else if (Group().Match(line) is { Success: true } g && Id(g.Groups[1].Value) is int group && Id(g.Groups[2].Value) is int of)
@@ -68,8 +70,9 @@ public sealed partial class PobSelection
             : variants is null) ? 1 : 0;
     }
 
-    /// <summary>The lines with those of one modifier made one ("A / B"): Path of Building writes such a modifier over
-    /// several lines, its marks but for the variant's only on the first, and counts it once.</summary>
+    /// <summary>The lines with a sentence written over several made one ("A / B"): Path of Building marks and counts such a
+    /// modifier once, with its marks but for the variant's only on the first line. Two effects of one modifier it marks and
+    /// counts apart, and they stay apart (<see cref="Wraps"/>).</summary>
     /// <param name="oneModifier">How many of these lines, from the first, only read together as one modifier (1: none).</param>
     public static string[] Join(string[] lines, Func<IReadOnlyList<string>, int> oneModifier)
     {
@@ -79,7 +82,8 @@ public sealed partial class PobSelection
             string marks = Marks(lines[i]);
             var run = new List<string> { ModTextLines.Untag(lines[i]) };
             while (run[0].Length > 0 && run.Count < MostLines && i + run.Count < lines.Length && lines[i + run.Count] is var next
-                && Marks(next) == marks && Mark().Replace(next, "").Trim() is { Length: > 0 } words && ModTextLines.Untag(words) == words)
+                && Marks(next) == marks && Mark().Replace(next, "").Trim() is { Length: > 0 } words && ModTextLines.Untag(words) == words
+                && Wraps(run[^1], words))
                 run.Add(words);
             int taken = run.Count > 1 ? Math.Clamp(oneModifier(run), 1, run.Count) : 1;
             string line = string.Join(" / ", run.Take(taken).Skip(1).Prepend(lines[i]));
@@ -101,6 +105,12 @@ public sealed partial class PobSelection
         long counted = head + (long)implicits * MostLines;
         return string.Join('\n', all.Where((l, i) => i <= counted || !IsMarked(l) || selection.IsChosen(l)));
     }
+
+    /// <summary>Whether a sentence goes on in the next line: that starts small, or the first ends in a word that needs more.</summary>
+    private static bool Wraps(string line, string next) => char.IsAsciiLetterLower(next[0]) || Unfinished().IsMatch(line);
+
+    /// <summary>Most alternative variants Path of Building chooses.</summary>
+    private const int MostAlternatives = 5;
 
     /// <summary>Most lines tried as one modifier.</summary>
     private const int MostLines = 8;
@@ -128,6 +138,9 @@ public sealed partial class PobSelection
 
     [GeneratedRegex(@"^Selected Variant Group:\s*(\d+)\s*=\s*(\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex Group();
+
+    [GeneratedRegex(@"(,| (a|an|the|this|your|their|its|each|per|if|you've|with|for|of|on|to|from|in|at|by|than|while|when|and|or|as|against|between|instead|dealing|apply|increased|reduced|more|less|chance|additional))$", RegexOptions.IgnoreCase)]
+    private static partial Regex Unfinished();
 
     // The marks written on every line of a modifier.
     [GeneratedRegex(@"\{(variant|version|group|modGroup):([^}]*)\}", RegexOptions.IgnoreCase)]

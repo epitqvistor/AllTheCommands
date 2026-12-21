@@ -37,6 +37,7 @@ public sealed class CopiedItemTests
         new(["mana"], [new StatVariant(["#"], "{0:+d} to maximum Mana", [])]),
         new(["life"], [new StatVariant(["#"], "{0:+d} to maximum Life", [])]),
         new(["armour", "slow"], [new StatVariant(["#", "#"], "{0}% increased Armour\n{1}% reduced Movement Speed", [])]),
+        new(["explode"], [new StatVariant(["#"], "Enemies you Kill Explode, dealing {0}% of\ntheir Maximum Life as Physical Damage", [])]),
         new(["conduit"], [new StatVariant(["#"], "Conduit", [])]),
         new(["duration"], [new StatVariant(["1|#"], "{0}% increased Skill Effect Duration", []), new StatVariant(["#|-1"], "{0}% reduced Skill Effect Duration", [("negate", 1)])]),
         new(["seed", "name"], [new StatVariant(["#", "1"], "{0} in the name of Xibaqua", []), new StatVariant(["#", "2"], "{0} in the name of Doryani", [])]),
@@ -50,19 +51,20 @@ public sealed class CopiedItemTests
     sealed class Catalog : IFoulbornCatalog
     {
         static readonly FbModInfo Silent = new("Silent", "", 3, 1, [], [], [new FbStatRange("hidden", 1, 1)], [], "test", 0);
-        static readonly List<FbModInfo> Any = [Mod("Life", ("life", 1, 100)), Mod("Regen", ("regen", 60, 2000)), Mod("Lightning", ("lightning", 6, 48)), Mod("Mana", ("mana", 15, 80)), Mod("Heavy", ("armour", 10, 50), ("slow", 1, 9))];
+        static readonly List<FbModInfo> Any = [Mod("Life", ("life", 1, 100)), Mod("Regen", ("regen", 60, 2000)), Mod("Lightning", ("lightning", 6, 48)), Mod("Mana", ("mana", 15, 80)), Mod("Heavy", ("armour", 10, 50), ("slow", 1, 9)), Mod("Explode", ("explode", 1, 10))];
         public IReadOnlyList<FbClassInfo> Classes => [];
         public IReadOnlyList<FbBaseInfo> Bases =>
         [
             Base("vest", "Silken Vest"), Base("plain", "Vest"), Base("ring1", "Two-Stone Ring", "+(12-16)% to Lightning Resistance"), Base("ring2", "Two-Stone Ring", "+(12-16) to maximum Life"), Base("contract", "Contract: Bunker"), Base("staff", "Maelström Staff"),
+            Base("Metadata/Items/Maps/MapTier6_3", "Strand Map"), Base("Metadata/Items/Maps/MapWorldsStrand", "Strand Map"), Base("treads", "Dual Treads", "20% increased Armour\n5% reduced Movement Speed"),
         ];
         static FbBaseInfo Base(string id, string name, params string[] implicits) => new(id, name, "c", "C", 1, 1, 1, true, implicits);
         public Action? OnUniques;
         public IReadOnlyList<FbUniqueInfo> Uniques { get { OnUniques?.Invoke(); return All; } }
-        static IReadOnlyList<FbUniqueInfo> All => [Unique("Vanity (Legacy)", true), Unique("Vanity", false), Unique("Timetwist", false), Unique("Contract: The Twins", false)];
+        static IReadOnlyList<FbUniqueInfo> All => [Unique("Vanity (Legacy)", true), Unique("Vanity", false), Unique("Timetwist", false), Unique("Contract: The Twins", false), Unique("Kitava's Hunger", false), Unique("Mjölner", false)];
         static FbUniqueInfo Unique(string name, bool legacy) => new(name, "jewel", "Timeless Jewel", "c", "C", 0, legacy);
         public (FbBaseInfo Base, IReadOnlyList<FbModInfo> Implicits, int MaxPrefixes, int MaxSuffixes)? BaseDetail(string baseId) =>
-            (Bases.First(b => b.Id == baseId), baseId == "ring2" ? [Mod("RingLife", ("life", 12, 16))] : [], 3, 3);
+            (Bases.First(b => b.Id == baseId), baseId == "ring2" ? [Mod("RingLife", ("life", 12, 16))] : baseId == "treads" ? [Mod("OwnHeavy", ("armour", 10, 50), ("slow", 1, 9))] : [], 3, 3);
         public FbUniqueDetailResponse? UniqueDetail(string name) => new(0, Uniques.First(u => u.Name == name), null, 84, [],
             name == "Timetwist" ? [Mod("Duration", ("duration", -15, 15)), Mod("Conduit", ("conduit", 1, 1))]
                 : [Mod("Seed", ("seed", 100, 8000), ("name", 1, 2)), Silent], [], null);
@@ -282,13 +284,22 @@ public sealed class CopiedItemTests
     public void A_modifier_of_two_lines_from_Path_of_Building_is_one()
     {
         Assert.Equal([("Heavy", 20), ("Life", 10)], Mods(PobVest + "Implicits: 0\n{range:0.5}20% increased Armour\n5% reduced Movement Speed\n+10 to maximum Life"));
-        // Its marks, on the first line alone, are for both; the count of implicits has it once.
-        Assert.Equal([("Life", 10)], Mods(PobVest + "Implicits: 0\n{disabled}20% increased Armour\n5% reduced Movement Speed\n+10 to maximum Life"));
-        var read = Read(PobVest + "Implicits: 1\n20% increased Armour\n5% reduced Movement Speed\n+10 to maximum Life");
+        Assert.Equal([("Life", 10)], Mods(PobVest + "Implicits: 0\n{disabled}20% increased Armour\n{disabled}5% reduced Movement Speed\n+10 to maximum Life"));
+        // One of them off: the other is still on the item, and is not lost silently.
+        var half = Read(PobVest + "Implicits: 0\n{disabled}20% increased Armour\n5% reduced Movement Speed\n+10 to maximum Life");
+        Assert.Equal(("Life", "5% reduced Movement Speed"), (Assert.Single(half.Code!.Mods).Id, Assert.Single(half.Problems).Line));
+        // A sentence over two lines it marks and counts once.
+        const string kill = "Enemies you Kill Explode, dealing 5% of\ntheir Maximum Life as Physical Damage\n";
+        Assert.Equal([("Life", 10)], Mods(PobVest + "Implicits: 0\n{disabled}" + kill + "+10 to maximum Life"));
+        var sentence = Read(PobVest + "Implicits: 1\n" + kill + "+10 to maximum Life");
+        Assert.Empty(sentence.Problems);
+        Assert.Equal([("Explode", true), ("Life", false)], sentence.Code!.Mods.Select(m => (m.Id, m.Implicit)));
+        // Path of Building counts and marks two effects of one modifier apart.
+        var read = Read(PobVest + "Implicits: 2\n20% increased Armour\n5% reduced Movement Speed\n+10 to maximum Life");
         Assert.Empty(read.Problems);
         Assert.Equal([("Heavy", true), ("Life", false)], read.Code!.Mods.Select(m => (m.Id, m.Implicit)));
         Assert.Equal([20, 5], read.Code.Mods[0].Values);
-        read = Read(PobVest + "Implicits: 0\n{fractured}20% increased Armour\n5% reduced Movement Speed");
+        read = Read(PobVest + "Implicits: 0\n{fractured}20% increased Armour\n{fractured}5% reduced Movement Speed");
         Assert.True(Assert.Single(read.Code!.Mods).Fractured);
         Assert.Equal([("Heavy", 30)], Mods(PobVest + "Variant: A\nVariant: B\nSelected Variant: 2\nImplicits: 0\n{variant:1}20% increased Armour\n{variant:1}5% reduced Movement Speed\n"
             + "{variant:2}30% increased Armour\n{variant:2}6% reduced Movement Speed"));
@@ -319,6 +330,57 @@ public sealed class CopiedItemTests
     }
 
     [Fact]
+    public void A_range_of_Path_of_Building_s_past_0_says_the_opposite()
+    {
+        foreach (var (roll, value) in new[] { ("0", 10), ("0.2", 6), ("0.5", 0), ("0.8", -6), ("1", -10) })
+        {
+            var read = Read($"Rarity: Unique\nTimetwist\nTimeless Jewel\nImplicits: 0\n{{range:{roll}}}(-10-10)% reduced Skill Effect Duration\nConduit");
+            Assert.Empty(read.Problems);
+            Assert.Equal(("Duration", value), (read.Code!.Mods[0].Id, read.Code.Mods[0].Values[0]));
+        }
+    }
+
+    [Fact]
+    public void An_item_s_own_modifier_is_read_with_its_lines_in_any_order_or_in_part()
+    {
+        const string treads = "Rarity: Rare\nDoom\nDual Treads\nItem Level: 84\n";
+        var read = Read(treads + "Implicits: 2\n5% reduced Movement Speed\n20% increased Armour\n+10 to maximum Life");
+        Assert.Empty(read.Problems);
+        Assert.Equal([("OwnHeavy", true), ("Life", false)], read.Code!.Mods.Select(m => (m.Id, m.Implicit)));
+        Assert.Equal([20, 5], read.Code.Mods[0].Values);
+        read = Read(treads + "Implicits: 1\n20% increased Armour\n+10 to maximum Life");
+        Assert.Equal("OwnHeavy", read.Code!.Mods[0].Id);
+        Assert.Equal(20, read.Code.Mods[0].Values[0]);
+        Assert.Contains("only this line", Assert.Single(read.Problems).Problem);
+    }
+
+    [Fact]
+    public void A_map_keeps_its_modifiers_under_its_monster_level()
+    {
+        var read = Read("Rarity: Rare\nDoom\nStrand Map\n--------\nMap Tier: 14\n--------\nItem Level: 84\n--------\nMonster Level: 83\n--------\n+10 to maximum Life\n+20 to maximum Mana");
+        Assert.Equal("Metadata/Items/Maps/MapWorldsStrand", read.Code!.BaseId);
+        Assert.Equal(["Life", "Mana"], read.Code.Mods.Select(m => m.Id));
+        Assert.Equal("Map Tier: 14", Assert.Single(read.Problems).Line);
+    }
+
+    [Fact]
+    public void The_lines_under_one_heading_of_the_advanced_copy_are_one_modifier()
+    {
+        const string text = "Rarity: Rare\nDoom\nSilken Vest\n--------\nItem Level: 84\n--------\n{ Prefix Modifier \"Heavy\" }\n20(10-50)% increased Armour\n5(1-9)% reduced Movement Speed\n{ Prefix Modifier \"Blue\" }\n+40(35-45) to maximum Mana";
+        Assert.Equal(["20% increased Armour / 5% reduced Movement Speed", "+40 to maximum Mana"], CopiedItemReader.Parse(text, new Catalog(), out _)!.Mods);
+        Assert.Equal([("Heavy", 20), ("Mana", 40)], Mods(text));
+    }
+
+    [Fact]
+    public void Alternatives_and_lines_past_what_an_item_can_have_are_not_read()
+    {
+        string text = PobVest + "Variant: A\nSelected Variant: 1\nAllow Duplicate Variants: true\n" + string.Concat(Enumerable.Repeat("Selected Alt Variant: 1\n", 500))
+            + "Implicits: 0\n" + string.Concat(Enumerable.Repeat("{variant:1}+10 to maximum Life\n", 500));
+        Assert.Equal(6, ModTextLines.Of(PobVest + "Variant: A\nSelected Variant: 1\nAllow Duplicate Variants: true\n" + string.Concat(Enumerable.Repeat("Selected Alt Variant: 1\n", 9)) + "Implicits: 0\n{variant:1}+10 to maximum Life").Count);
+        Assert.Equal(CopiedItemReader.MaxLines + 1, CopiedItemReader.Parse(text, new Catalog(), out _)!.Mods.Count);
+    }
+
+    [Fact]
     public void Enchantments_Path_of_Building_marks_crafted_only_are_enchantments()
     {
         var read = Read(PobVest + "Implicits: 2\n{crafted}+5 to maximum Life\n+6 to maximum Life\n{crafted}+7 to maximum Life");
@@ -343,6 +405,8 @@ public sealed class CopiedItemTests
     {
         Assert.Equal("staff", Read("Rarity: Rare\nDoom\nMaelstrom Staff\nItem Level: 84\nImplicits: 0\n+10 to maximum Life").Code!.BaseId);
         Assert.Equal("staff", Read("Rarity: Magic\nHale Maelstrom Staff of the Fox\nItem Level: 84\nImplicits: 0\n+10 to maximum Life").Code!.BaseId);
+        Assert.Equal("Mjölner", Read("Rarity: Unique\nMjolner\nTimeless Jewel\nItem Level: 84").Code!.Unique);
+        Assert.Equal("Kitava's Hunger", Read("Rarity: Unique\nUtula’s Hunger\nTimeless Jewel\nItem Level: 84").Code!.Unique);
         Assert.Contains("Several bases", Assert.Single(Read("Rarity: Rare\nDoom\nTwo-Stone Ring (Armour/Evasion)\nItem Level: 84\nImplicits: 0\n+10 to maximum Life").Problems).Problem);
     }
 

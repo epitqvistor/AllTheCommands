@@ -20,8 +20,10 @@ public static partial class ModTextLines
     public const int MaxLength = 300;
 
     /// <param name="oneModifier">Of a Path of Building item: how many lines, from the first, read only together
-    /// (<see cref="PobSelection.Join"/>); null when what modifiers there are is not known.</param>
-    public static IReadOnlyList<string> Of(string text, Func<IReadOnlyList<string>, int>? oneModifier = null)
+    /// (<see cref="PobSelection.Join"/>); null when what modifiers there are is not known. With it, the lines under one
+    /// heading of the game's advanced copy are one too ("A / B").</param>
+    /// <param name="most">Most lines returned.</param>
+    public static IReadOnlyList<string> Of(string text, Func<IReadOnlyList<string>, int>? oneModifier = null, int most = int.MaxValue)
     {
         var lines = new List<string>();
         int skip = 0, implicits = 0;
@@ -36,8 +38,10 @@ public static partial class ModTextLines
         var selection = new PobSelection(all);
         // Path of Building writes the bases of an item's variants, marked like modifiers, over its "Implicits:" count.
         bool head = all.Any(l => Implicits().IsMatch(l));
-        foreach (string line in all)
+        string? headed = null;
+        for (int i = 0; i < all.Length && lines.Count < most; i++)
         {
+            string line = all[i];
             if (line.Length == 0 || line.Length > MaxLength) continue;
             if (properties && ItemLevel().IsMatch(line)) properties = false;
             if (Rarity().Match(line) is { Success: true } rarity)
@@ -66,6 +70,8 @@ public static partial class ModTextLines
                 continue;
             }
             if (properties || Property().IsMatch(line) || Word().IsMatch(Untag(line))) continue;
+            // A map's area level is a section of its own; a map's modifier may read the same.
+            if (copied && MonsterLevel().IsMatch(line) && Bar(i - 1) && Bar(i + 1)) continue;
             if (head && PobSelection.IsMarked(line)) continue;
             int times = selection.Count(line);
             if (times == 0)
@@ -77,6 +83,7 @@ public static partial class ModTextLines
             if (Heading().IsMatch(line))
             {
                 heading = line;
+                headed = null;
                 continue;
             }
             // "(Leeched Life is recovered over time...)", on one line or several.
@@ -102,9 +109,15 @@ public static partial class ModTextLines
             string fractured = IsFractured(line) || heading.Contains("Fractured ", StringComparison.OrdinalIgnoreCase) ? $"{{{Fractured}}}" : "";
             if (Scaled().Match(heading) is { Success: true } scaled && !Unscalable().IsMatch(line)) range = $"{{scaled:{scaled.Groups[1].Value}}}{range}";
             string wording = Untag(Unscalable().Replace(RolledRange().Replace(line, ""), ""));
-            if (wording.Length > 0) lines.AddRange(Enumerable.Repeat((tag.Length > 0 ? $"{{{tag}}}" : "") + fractured + range + wording, times));
+            if (wording.Length == 0) continue;
+            string marks = (tag.Length > 0 ? $"{{{tag}}}" : "") + fractured + range;
+            if (oneModifier is not null && heading.Length > 0 && headed == marks && lines[^1].Length + wording.Length < MaxLength) lines[^1] += " / " + wording;
+            else lines.AddRange(Enumerable.Repeat(marks + wording, Math.Min(times, most - lines.Count)));
+            headed = marks;
         }
         return lines;
+
+        bool Bar(int at) => at < 0 || at >= all.Length || all[at].StartsWith("--", StringComparison.Ordinal);
     }
 
     /// <summary>What a line is marked as: implicit, enchant, scourge, crucible, or empty.</summary>
@@ -140,6 +153,9 @@ public static partial class ModTextLines
 
     [GeneratedRegex(@"^Rarity:\s*(\w+)", RegexOptions.IgnoreCase)]
     private static partial Regex Rarity();
+
+    [GeneratedRegex(@"^Monster Level:\s*\d+$", RegexOptions.IgnoreCase)]
+    private static partial Regex MonsterLevel();
 
     [GeneratedRegex(@"^Item Level:", RegexOptions.IgnoreCase)]
     private static partial Regex ItemLevel();
@@ -177,7 +193,7 @@ public static partial class ModTextLines
     [GeneratedRegex(@"\{corruptedRange:([0-9.]+)\}", RegexOptions.IgnoreCase)]
     private static partial Regex CorruptedRange();
 
-    [GeneratedRegex(@"^(Item Class|Item Level|Quality( \(.*\))?|Sockets|LevelReq|Prefix|Suffix|Crafted|Unique ID|Variant|Version|Selected (Version|(Alt )?Variant.*)|Has .*Variant.*|Allow Duplicate Variants|Unreleased|Intangibility|League|Source|Radius|Limited to|Requirements|Requires.*|Level|Str|Dex|Int|Armour|Evasion( Rating)?|Energy Shield|Ward|\w+BasePercentile|Chance to Block|Physical Damage|Elemental Damage|Chaos Damage|Critical Strike Chance|Attacks per Second|Weapon Range|Talisman Tier|Catalyst\w*|Cluster Jewel .*|Stack Size|Note|Memory Strands):", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(Item Class|Item Level|Map Tier|Quality( \(.*\))?|Sockets|LevelReq|Prefix|Suffix|Crafted|Unique ID|Variant|Version|Selected (Version|(Alt )?Variant.*)|Has .*Variant.*|Allow Duplicate Variants|Unreleased|Intangibility|League|Source|Radius|Limited to|Requirements|Requires.*|Level|Str|Dex|Int|Armour|Evasion( Rating)?|Energy Shield|Ward|\w+BasePercentile|Chance to Block|Physical Damage|Elemental Damage|Chaos Damage|Critical Strike Chance|Attacks per Second|Weapon Range|Talisman Tier|Catalyst\w*|Cluster Jewel .*|Stack Size|Note|Memory Strands):", RegexOptions.IgnoreCase)]
     private static partial Regex Property();
 
     [GeneratedRegex(@"^(Corrupted|Mirrored|Split|Unidentified|Scourged|Unmodifiable|Vestigial|Account-bound|Contraband|Map Drop|Foil Unique.*|Cannot be traded or modified|Fractured Item|Synthesised Item|Requires Class .+|(Shaper|Elder|Crusader|Redeemer|Hunter|Warlord|Searing Exarch|Eater of Worlds) Item)$", RegexOptions.IgnoreCase)]

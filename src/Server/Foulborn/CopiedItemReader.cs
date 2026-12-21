@@ -43,7 +43,7 @@ public static class CopiedItemReader
         if (item.Rarity == "unique")
         {
             if (item.Names.Count < 2) return Failed($"\"{last}\" is an unidentified unique: the text does not say which one it is.");
-            if (FindUnique(item, name, last, catalog) is not { } found) return Failed($"The server has no unique \"{name}\".");
+            if ((FindUnique(item, name, last, catalog) ?? (Renamed.TryGetValue(Plain(name), out string? now) ? FindUnique(item, now, last, catalog) : null)) is not { } found) return Failed($"The server has no unique \"{name}\".");
             unique = found.Unique!.Name;
             baseId = found.Unique.BaseId;
             (implicits, explicits) = (found.Implicits, [.. found.Explicits, .. found.Mutations]);
@@ -78,15 +78,22 @@ public static class CopiedItemReader
                     bool scaling = own.Any(m => m.Stats.Any(s => FoulbornProtocol.IsScalingStat(s.Stat)) && m.Lines.Any(l => ModTextMatcher.Parse(l).Template == template));
                     problems.Add(scaling ? line with { Problem = "Free mode takes no modifier that scales the item's others.", Suggestions = [] } : line);
                 }
+                else if (line.Problem is not null && mods.Count < FoulbornProtocol.MaxFreeSpecMods)
+                {
+                    problems.Add(line with { Candidates = [] });
+                    Add(line);
+                }
                 else if (mods.Count >= FoulbornProtocol.MaxFreeSpecMods) problems.Add(line with { Candidates = [], Problem = $"At most {FoulbornProtocol.MaxFreeSpecMods} modifiers." });
-                else
-                    mods.Add(new FoulbornItemCode.Mod(line.Candidates[0].Mod.Id, tag == ModTextLines.Implicit, line.Candidates[0].Values,
-                        fractured && tag.Length == 0, Enchant: tag == ModTextLines.Enchant, Scourge: tag is ModTextLines.Scourge or ModTextLines.Crucible));
+                else Add(line);
             }
+
+            void Add(FbTextMod line) => mods.Add(new FoulbornItemCode.Mod(line.Candidates[0].Mod.Id, tag == ModTextLines.Implicit, line.Candidates[0].Values,
+                fractured && tag.Length == 0, Enchant: tag == ModTextLines.Enchant, Scourge: tag is ModTextLines.Scourge or ModTextLines.Crucible));
         }
         if (item.Mods.Count > MaxLines)
             problems.Add(new FbTextMod(item.Mods[MaxLines], [], $"This line and what follows was not read: at most {MaxLines} lines are.", []));
         if (unsure) problems.Add(new FbTextMod(last, [], "Several bases have that name, and the text does not tell which: this is the first.", []));
+        if (item.MapTier is { } tier) problems.Add(new FbTextMod($"Map Tier: {tier}", [], "An item code has no map tier: the map gets its base's own.", []));
         // Path of Building writes the values from before these, and the game's advanced copy those under a scaling heading.
         if (item.Catalyst is { } catalyst)
             problems.Add(new FbTextMod($"Catalyst: {catalyst}", [], "Path of Building's values are without its catalyst, and so is the item.", []));
@@ -96,7 +103,7 @@ public static class CopiedItemReader
             if (ModTextLines.ScaledBy(scaled) is { } percent)
                 problems.Add(new FbTextMod(ModTextLines.Untag(scaled), [], $"Read without the {percent}% the item increases it by.", []));
         // A keystone's id can be its wording: then it was in the text.
-        var worded = item.Mods.Select(ModTextLines.Untag).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var worded = item.Mods.SelectMany(Lines).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var read = mods.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
         // What the item never words (a unique's silent modifiers) is not in the text: it is kept.
         void KeepSilent(IEnumerable<FbModInfo> own, bool isImplicit)
@@ -174,13 +181,23 @@ public static class CopiedItemReader
             () => (Pool(FoulbornPool.AnyCrucible), Pool(FoulbornPool.Crucible).Select(m => m.Id).ToHashSet(StringComparer.Ordinal)));
     }
 
+    // Uniques the game data has under another name than the game shows (the Gateway's UniqueCatalog.NameKey).
+    private static readonly Dictionary<string, string> Renamed = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Utula's Hunger"] = "Kitava's Hunger",
+        ["Victario's Flight"] = "Ondar's Flight",
+        ["Rigwald's Charge"] = "Rigvald's Charge",
+        ["The Broken Elegy"] = "Broken Elegy",
+        ["The Goddess Unleashed"] = "The GoddessUnleashed",
+    };
+
     /// <summary>The unique of that name whose version (variant, legacy roll) reads most like the copied lines; the current
     /// one when several do.</summary>
     private static FbUniqueDetailResponse? FindUnique(CopiedItem item, string name, string baseName, IFoulbornCatalog catalog)
     {
-        var lines = item.Mods.Select(l => ModTextMatcher.Parse(ModTextLines.Untag(l))).ToList();
+        var lines = item.Mods.SelectMany(Lines).Select(l => ModTextMatcher.Parse(l)).ToList();
         return catalog.Uniques
-            .Where(u => Same(u.Name, name) || Letters.IsPrefix(u.Name, name + " (", AnyMarks))
+            .Where(u => Same(u.Name, name) || Plain(u.Name).StartsWith(Plain(name) + " (", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(u => u.BaseName.Equals(baseName, StringComparison.OrdinalIgnoreCase))
             .ThenBy(u => u.Legacy)
             .Select(u => catalog.UniqueDetail(u.Name))
@@ -197,9 +214,10 @@ public static class CopiedItemReader
     private static FbBaseInfo? FindBase(CopiedItem item, string line, IReadOnlyList<FbBaseInfo> bases, out bool unsure)
     {
         unsure = false;
+        line = Plain(line);
         string spaced = $" {line} ";
         var named = bases.Where(b => b.Name.Length > 0 && (Same(b.Name, line)
-            || (item.Rarity == "magic" && Letters.IndexOf(spaced, $" {b.Name} ", AnyMarks) >= 0))).ToList();
+            || (item.Rarity == "magic" && spaced.Contains($" {Plain(b.Name)} ", StringComparison.OrdinalIgnoreCase)))).ToList();
         // Path of Building tells bases of one name apart: "Two-Stone Ring (Fire/Lightning)".
         string kind = "";
         if (named.Count == 0 && line.EndsWith(')') && line.LastIndexOf(" (", StringComparison.Ordinal) is > 0 and var at)
@@ -209,20 +227,29 @@ public static class CopiedItemReader
         }
         if (named.Count == 0) return null;
         int longest = named.Max(b => b.Name.Length);
-        var lines = item.Mods.Where(l => ModTextLines.TagOf(l) == ModTextLines.Implicit).Select(l => ModTextMatcher.Parse(ModTextLines.Untag(l))).ToList();
+        var lines = item.Mods.Where(l => ModTextLines.TagOf(l) == ModTextLines.Implicit).SelectMany(Lines).Select(l => ModTextMatcher.Parse(l)).ToList();
         string[] words = kind.Split(['/', ' '], StringSplitOptions.RemoveEmptyEntries);
         var fit = named.Where(b => b.Name.Length == longest).Select(b => (Base: b, Like: Likeness(lines, b.ImplicitLines),
                 Words: words.Count(w => b.ImplicitLines.Any(l => l.Contains(w, StringComparison.OrdinalIgnoreCase)))))
-            .OrderByDescending(f => f.Like).ThenByDescending(f => f.Words).ToList();
+            // Old maps share the names of those of now.
+            .OrderByDescending(f => f.Like).ThenByDescending(f => f.Words).ThenByDescending(f => f.Base.Id.Contains("/MapWorlds", StringComparison.Ordinal)).ToList();
         unsure = fit.Skip(1).Any(f => f.Like == fit[0].Like && f.Words == fit[0].Words && !f.Base.ImplicitLines.SequenceEqual(fit[0].Base.ImplicitLines));
         return fit[0].Base;
     }
 
-    // Path of Building writes some names without their marks ("Mjolner", "Maelstrom Staff").
-    private static readonly CompareInfo Letters = CultureInfo.InvariantCulture.CompareInfo;
-    private const CompareOptions AnyMarks = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+    /// <summary>The wordings of a copied line ("A / B" is two).</summary>
+    private static string[] Lines(string mod) => ModTextLines.Untag(mod).Split(" / ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
-    private static bool Same(string a, string b) => Letters.Compare(a, b, AnyMarks) == 0;
+    // Path of Building writes some names without their marks ("Mjolner", "Maelstrom Staff"). Letter by letter: the server
+    // runs without cultures (InvariantGlobalization), where a comparison that ignores marks does not.
+    private const string Marked = "àáâãäåçèéêëìíîïñòóôõöøùúûüýÿÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ’‘ʼ", Unmarked = "aaaaaaceeeeiiiinoooooouuuuyyAAAAAACEEEEIIIINOOOOOOUUUUY'''";
+
+    private static string Plain(string name) => string.Create(name.Length, name, static (plain, from) =>
+    {
+        for (int i = 0; i < from.Length; i++) plain[i] = Marked.IndexOf(from[i]) is >= 0 and var at ? Unmarked[at] : from[i];
+    });
+
+    private static bool Same(string a, string b) => Plain(a).Equals(Plain(b), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>How many of the lines these wordings have: 2 for one inside the wording's ranges, 1 for one past them.</summary>
     private static int Likeness(IReadOnlyList<ModTextMatcher.Parsed> lines, IEnumerable<string> wordings)

@@ -93,8 +93,10 @@ public sealed class ModTextParser
                 values[s] = Hidden(condition);
                 continue;
             }
+            if (Math.Abs(value) > int.MaxValue) return null;
             foreach (var (name, stat) in template.Variant.Handlers.Reverse())
                 if (stat - 1 == s) value = Undo(name, value);
+            if (Math.Abs(value) > int.MaxValue) return null;
             values[s] = (int)Math.Round(value, MidpointRounding.AwayFromZero);
             if (!ModWording.Meets(condition, values[s])) return null;
         }
@@ -162,7 +164,7 @@ public sealed class ModTextParser
         var numbers = new List<decimal>();
         string replaced = Number.Replace(line, m =>
         {
-            numbers.Add(decimal.Parse(m.Value.TrimStart('+'), NumberStyles.Number | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+            numbers.Add(decimal.TryParse(m.Value.TrimStart('+'), NumberStyles.Number | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out decimal n) ? n : decimal.MaxValue);
             return "#";
         });
         return (Normalise(replaced), numbers);

@@ -14,8 +14,10 @@ namespace DualMod.AllTheCommands.Shared;
 /// <param name="Catalyst">Path of Building's catalyst ("Abrasive 20%"), which it writes the modifiers without; or null.</param>
 /// <param name="Sockets">As an item code has them ("RGB B"), or null when the text names none.</param>
 /// <param name="Level">A gem's level.</param>
+/// <param name="Mods">At most one more than an item code can have.</param>
+/// <param name="MapTier">A map's tier, or null.</param>
 public sealed partial record CopiedItem(string Rarity, IReadOnlyList<string> Names, int ItemLevel, int Quality, string? Catalyst,
-    bool Corrupted, bool Vestigial, IReadOnlyList<string> States, string? Sockets, int Level, IReadOnlyList<string> Mods)
+    bool Corrupted, bool Vestigial, IReadOnlyList<string> States, string? Sockets, int Level, IReadOnlyList<string> Mods, string? MapTier = null)
 {
     /// <summary>Whether a text is a copied item: it has a "Rarity:" line, with at most an item class before it.</summary>
     public static bool Is(string? text)
@@ -67,7 +69,8 @@ public sealed partial record CopiedItem(string Rarity, IReadOnlyList<string> Nam
         string? catalyst = Value("Catalyst") is { Length: > 0 } c ? $"{c} {Number("CatalystQuality", 20)}%" : null;
         return new CopiedItem(rarity, names, Math.Clamp(Number("Item Level", 84), 1, 100),
             Math.Min(Number("Quality", 0), FoulbornProtocol.MaxFreeQuality), catalyst,
-            Has("Corrupted"), Has("Vestigial") || lines.Any(l => l.Contains("{vestigial}", StringComparison.OrdinalIgnoreCase)), states, sockets, Math.Max(1, Number("Level", 1)), ModTextLines.Of(string.Join('\n', lines), oneModifier));
+            Has("Corrupted"), Has("Vestigial") || lines.Any(l => l.Contains("{vestigial}", StringComparison.OrdinalIgnoreCase)), states, sockets, Math.Max(1, Number("Level", 1)), ModTextLines.Of(string.Join('\n', lines), oneModifier, FoulbornProtocol.MaxFreeSpecMods + 1),
+            Value("Map Tier") is { Length: > 0 } tier ? tier : null);
     }
 
     private static IEnumerable<string> Lines(string? text) => (text ?? "").Split('\n').Select(l => l.Trim('﻿', ' ', '\t', '\r'));
