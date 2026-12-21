@@ -17,7 +17,7 @@ DIR = Path(__file__).resolve().parent.parent / 'client/Metadata/UI/Mods/all-the-
 ROW = 36                      # Theme.RowHeight
 TALL = 50                     # Theme.TallRowHeight
 MOD = 42                      # Theme.ModifierRowHeight
-CARD = 32                     # ItemCardFlow.Row
+CARD = 28                     # ItemCardFlow.Row
 WINDOW_H, TABS_H, TAB_H = 1450, 1298, 1224
 
 # window, source column, preview column, command list, suggestions: the rest of each tab goes to its middle column
@@ -126,6 +126,19 @@ def image_button(id, x, y, wd, h, art, hidden=False):
     """A Button drawn from three images, as in the stock HUD.ui: it lights up under the mouse and sinks when pressed."""
     return block('Button', id, x, y, wd, h, 'mouse_enabled = true;', 'draw_mode = DrawModeStretched;',
                  *(f'{state.lower()}_image = "{SKIN}{art}{state}";' for state in ('Normal', 'Hover', 'Pressed')), hidden=hidden)
+
+
+# The game's own item sockets and link (art/uiimages1.txt, 3.29.3c): named, never copied.
+STOCK_SOCKETS = {'R': 'ItemsSocketRed', 'G': 'ItemsSocketGreen', 'B': 'ItemsSocketBlue', 'W': 'ItemsSocketWhite',
+                 'A': 'AbyssSocket', 'D': 'DelveSocket'}
+STOCK_LINK = 'ItemsSocketConnection'          # 61 x 24
+
+
+def stock_button(id, x, y, wd, h, image, hidden=False):
+    """A Button drawn from one of the game's own images in every state."""
+    return block('Button', id, x, y, wd, h, 'mouse_enabled = true;', 'draw_mode = DrawModeStretched;',
+                 *(f'{state}_image = "Art/2DArt/UIImages/InGame/{image}";' for state in ('normal', 'hover', 'pressed')),
+                 hidden=hidden)
 
 
 def button(id, x, y, wd, h, text, primary=False, font=SMALLSC, gems=None, lit=False):
@@ -306,6 +319,8 @@ def panel(W, suffix):
     stacked('header_bar', inner, 66)
     label('title_label', 4, 2, 760, 36, 'All The Commands', LARGESC, GOLD, outline=True)
     label('subtitle_label', 6, 38, 760, 22, 'LocalExile Extension  -  powered by LECE', colour=MUTED)
+    label('lists_caption', inner - 42 - 20 - 220 - 100, 10, 88, 40, 'Lists', SMALLSC, MUTED, 'MiddleRight')
+    switch('lists_switch', inner - 42 - 20 - 220, 10, 220, 40, ('Pages', 'Scroll'))      # MainWindow.ListSwitch
     image_button('close_button', inner - 42, 10, 40, 40, 'Close').leaf()
     end()
     stacked('header_divider', inner - 20, 4, 'float = centre;', skin('Rule'), 'margin = 0, 4, 0, 12;')
@@ -436,8 +451,8 @@ def gm_tab(W, LW, SW, suffix):
             for i, text in enumerate(('Your own list of commands.', 'Open a command and click', 'Add to Quick access.')):
                 label(f'quick_empty_{i}', 24, 96 + 36 * i, SW - 48, 36, text, NORMAL, MUTED)
         # Tall enough for every category and the root's last child, so it draws over the panels below it.
-        with popup('category_popup', 920, 70, 424, 17 * ROW + 10):
-            frame('category_popup_host', 0, 5, 424, 17 * ROW).leaf()
+        with popup('category_popup', 920, 70, 424, 18 * ROW + 10):
+            frame('category_popup_host', 0, 5, 424, 18 * ROW).leaf()
         drop_popup()
     save(f'GmCommandsTab{suffix}.ui', 'GM Commands tab layout.')
 
@@ -490,8 +505,8 @@ def item_tab(W, S, P, suffix):
         I = M - 48                                      # WindowLayout.ModifierWidth
         (lx, half), (rx, _) = row_of(24, I, 2)          # half: WindowLayout.FilterWidth
         with card('browser_panel', S + 18, TOP, M, 602):
-            title('browser_title', 24, 24, 240, 'Add modifiers', 2, rule=I, ornament=False)
-            label('browser_hint', 320, 24, I - 296, 34, '', SMALLSC, MUTED, 'MiddleRight')
+            title('browser_title', 24, 24, 204, 'Add modifiers', 2, rule=I, ornament=False)
+            label('browser_hint', 276, 24, I - 252, 34, '', SMALLSC, MUTED, 'MiddleRight')
             choice('pool_host', lx, 76, half)
             choice('side_host', rx, 76, half)
             choice('tag_host', lx, 128, half)
@@ -521,6 +536,18 @@ def item_tab(W, S, P, suffix):
             for (x, wd), id, text in zip(row_of(24, I, 4), ('remove', 'fracture', 'empower', 'info'),
                                          ('Remove', 'Fracture', 'Empower', 'Details')):
                 button(f'editor_{id}_button', x, 424, wd, 48, text)
+        # The Crucible view: in the place of the two panels above while view_switch is on it.
+        with frame('crucible_panel', S + 18, TOP, M, H, None, EDGE, hidden=True, art=skin('Panel', 'tile')):
+            label('crucible_title', 24, 24, 300, 34, 'Crucible modifiers', NORMALSC, HEADING, outline=True)
+            frame('crucible_title_rule', 24, 62, I, 2, 'argb( 255, 156, 45, 45 )', mouse='false').leaf()
+            frame('crucible_slots_host', 24, 76, I + 8, 5 * MOD).leaf()     # CrucibleItems.Slots
+            textbox('crucible_search_box', 24, 302, I - 178, 46)
+            placeholder('crucible_search_placeholder', 24 + I - 178 - 114, 302, 100, 46, 'search')
+            button('crucible_empty_button', 24 + I - 170, 301, 170, 48, 'Empty slot')
+            label('crucible_hint', 24, 354, I, 32, '', SMALLSC, MUTED)
+            frame('crucible_list_host', 24, 392, I + 8, 15 * MOD).leaf()    # CrucibleView.PageSize
+            pager('crucible', 24, H - 68, I, 44)                            # WindowLayout.CruciblePager
+        switch('view_switch', S + 18 + 24 + I - 320, TOP + 16, 320, 40, ('Modifiers', 'Crucible 0/5'), hidden=True, font=SMALLSC)
         with card('preview_panel', R - P, TOP, P, H):
             I = P - 48                                  # WindowLayout.PreviewWidth
             title('preview_title', 24, 24, I - TITLE_ROOM, 'Preview', 4)
@@ -539,7 +566,7 @@ def item_tab(W, S, P, suffix):
                 label(f'preview_prop_{i}', cx + 4 + i * 60, 164, 60, 34, '', SMALL, TEXT, hidden=True)
             frame('preview_props_rule', cx + 44, 198, C - 88, LINE, ITEM_RULE, hidden=True, mouse='false').leaf()
             frame('preview_list_host', cx + 4, 208, C - 8, 32).leaf()
-            with frame('custom_group', 24, 286, I, 78):
+            with frame('custom_group', 24, 386, I, 78):
                 label('custom_caption', 0, 0, I, 28, 'Turn Free on to type and change modifiers', SMALL, MUTED)
                 textbox('custom_box', 0, 32, I - 200, 46)
                 button('custom_add_button', I - 192, 32, 92, 46, 'Add')
@@ -557,9 +584,13 @@ def item_tab(W, S, P, suffix):
                 choice('rarity_host', lx, 104, half)
                 button('volatile_button', lx, 104, half, 46, 'Volatile: off')
                 button('corrupt_button', rx, 104, half, 46, 'Corrupted: no')
-            # Free mode only: the item's Vestigial and Foulborn flags, set by hand; props_group moves up for them.
-            button('vestigial_button', 24 + lx, 848, half, 46, 'Vestigial: no')
-            button('foulborn_button', 24 + rx, 848, half, 46, 'Foulborn: auto')
+            # Free mode only: the item's Vestigial and Foulborn flags, set by hand, and its sockets (SocketPicker opens
+            # socket_popup); props_group moves up for them.
+            # Uneven: the two flags' captions are fixed, the sockets' one is cut to fit (its tooltip has all of it).
+            VW, FW = 180, 204
+            button('vestigial_button', 24, 848, VW, 46, 'Vestigial: no')
+            button('foulborn_button', 24 + VW + 8, 848, FW, 46, 'Foulborn: auto')
+            button('sockets_button', 24 + VW + FW + 16, 848, I - VW - FW - 16, 46, 'Sockets')
             button('reset_button', 24 + lx, 902, half, 46, 'Reset')
             button('preview_refresh_button', 24 + rx, 902, half, 46, 'Refresh')
             label('preview_status', 24, 962, I, 48, '', SMALL, MUTED)
@@ -570,6 +601,36 @@ def item_tab(W, S, P, suffix):
         with popup('class_popup', 24, TOP + 242, 1210, 16 * ROW + 10):
             for i in range(4):
                 frame(f'class_popup_host_{i}', 5 + i * 300, 5, 300, 16 * ROW).leaf()
+        # Free mode's socket editor (SocketPicker): over the preview column, its bottom just above sockets_button. A click
+        # on a socket changes its colour, one between two links them; the box takes the layout as text.
+        # Each socket is seven orbs on top of each other (the game's own item sockets, and gen_ui_art.py's SocketE for the
+        # next free one), the code shows the one of its colour, with its letter under it. Each gap has the game's link
+        # (overlapping both sockets, as on an item) or gen_ui_art.py's LinkOff dot; they come after every orb, so on top.
+        PI = P - 48
+        SH = 314
+        ORB, GAP = 54, 24
+        LW, LH = 50, 20                                  # the link's own shape, 61 x 24
+        with popup('socket_popup', R - P + 24, TOP + 848 - SH - 8, PI, SH):
+            label('socket_caption', 10, 8, PI - 20, 28, 'Click a socket to change its colour', SMALL, MUTED, align='MiddleCentre')
+            label('socket_caption_links', 10, 36, PI - 20, 28, 'Click the gap between two to link them', SMALL, MUTED,
+                  align='MiddleCentre')
+            x0 = (PI - 6 * ORB - 5 * GAP) // 2
+            for i in range(6):                          # SocketEditor.Most
+                x = x0 + i * (ORB + GAP)
+                for colour in 'RGBWAD':
+                    stock_button(f'socket_{i}_{colour}_button', x, 70, ORB, ORB, STOCK_SOCKETS[colour], hidden=True).leaf()
+                image_button(f'socket_{i}_E_button', x, 70, ORB, ORB, 'SocketE', hidden=True).leaf()
+                label(f'socket_{i}_letter', x, 126, ORB, 28, '', SMALL, MUTED, align='MiddleCentre', passive=True)
+            for i in range(5):
+                mid = x0 + i * (ORB + GAP) + ORB + GAP // 2
+                stock_button(f'link_{i}_on_button', mid - LW // 2, 70 + (ORB - LH) // 2, LW, LH, STOCK_LINK, hidden=True).leaf()
+                image_button(f'link_{i}_off_button', mid - GAP // 2, 83, GAP, 28, 'LinkOff', hidden=True).leaf()
+            textbox('socket_text_box', 10, 166, PI - 168, 46)
+            button('socket_use_button', PI - 150, 166, 140, 46, 'Use text')
+            (bx, bw), (cx2, cw) = row_of(10, PI - 20, 2)
+            button('socket_base_button', bx, 220, bw, 46, 'Base default')
+            button('socket_close_button', cx2, 220, cw, 46, 'Close')
+            label('socket_error', 10, 274, PI - 20, 32, '', SMALL, ERROR_TEXT)
         drop_popup()
     save(f'FoulbornTab{suffix}.ui', 'Item Creator tab layout.')
 
@@ -618,8 +679,8 @@ def card_row():
     with block('Frame', 'row_root', 0, 0, 400, CARD, 'propagate_properties = false;'):
         with block('BasicButton', 'row_button', 0, 0, 400, CARD, 'mouse_enabled = true;', 'background_colour = argb( 0, 0, 0, 0 );'):
             frame('row_rule', 40, CARD // 2 - 1, 320, LINE, ITEM_RULE, hidden=True, mouse='false').leaf()
-            label('row_label', 8, 0, 384, CARD, '', NORMAL, TEXT, 'MiddleCentre', passive=True)
-            label('row_caps', 8, 0, 384, CARD, '', NORMALSC, TEXT, 'MiddleCentre', passive=True, hidden=True)
+            label('row_label', 8, 0, 384, CARD, '', SMALL, TEXT, 'MiddleCentre', passive=True)
+            label('row_caps', 8, 0, 384, CARD, '', SMALLSC, TEXT, 'MiddleCentre', passive=True, hidden=True)
     save('ListRowCard.ui', 'one line of the item card (see ListRow.ui).')
 
 

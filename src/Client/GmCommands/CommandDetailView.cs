@@ -28,6 +28,10 @@ public sealed class CommandDetailView : IDisposable
     private static float SuggestionsWidth => WindowLayout.Current.SuggestionList;
     /// <summary>The suggestion list's rows on a page (gen_ui.py: suggestions_host).</summary>
     public const int SuggestionRows = 16;
+    /// <summary>The suggestions on screen when they scroll: down to where the pager ends.</summary>
+    public const int ScrolledRows = 18;
+    /// <summary>gen_ui.py: suggestions_host.</summary>
+    public const float SuggestionsTop = 188f;
     /// <summary>The quick list's rows on screen (gen_ui.py: quick_host).</summary>
     public const int QuickListRows = 19;
     private const float SuggestionsHeight = SuggestionRows * Theme.TallRowHeight;
@@ -194,7 +198,7 @@ public sealed class CommandDetailView : IDisposable
             _tooltips.Add(PanelTooltip.Attach(_slots[i].Hint, () => _hintText[index] is { Length: > 0 } hint
                 ? TooltipContent.FromLines(_slots[index].Label.Text, [new TooltipLine(hint, Theme.TextMuted)], titleColor: Theme.Gold)
                 : null));
-            _slots[i].Input.Submitted += _ => OnExecuteClicked();
+            _slots[i].Input.Submitted += _ => { if (EnterKey.RunsCommand(_armed)) OnExecuteClicked(); };
             combo.SelectionChanged += _ => { _choice[index] = combo.SelectedIndex; Disarm(); ShowLine(); };
             _required[i] = root.Find<ILabel>($"param_required_{i}");
             _switches[i] = new SegmentedSwitch(root, $"param_switch_{i}", SwitchOptions, ParamInputWidth, DetailFlow.EditorHeight,
@@ -236,8 +240,10 @@ public sealed class CommandDetailView : IDisposable
 
         IUiControl suggestionsHost = root.Require<IUiControl>("suggestions_host");
         _suggestions = new PagedList(new ScrollingList(context, suggestionsHost, "atc_suggest", SuggestionsWidth, SuggestionsHeight,
-                scrollbarRoom: ScrollingList.PagedRoom, wrap: true, look: RowLook.Tall),
-            new PagerView(root, "sugg", WindowLayout.Current.SuggestionPager), SuggestionRows);
+                scrollbarRoom: ScrollingList.PagedRoom, wrap: true, look: RowLook.Tall, fullWhenItFits: true),
+            new PagerView(root, "sugg", WindowLayout.Current.SuggestionPager), SuggestionRows,
+            new ListPlace(suggestionsHost, 24f, SuggestionsTop, SuggestionsWidth, Theme.TallRowHeight,
+                WindowLayout.Current.SidePanel, DetailFlow.PanelHeight, ScrolledRows));
         _suggestions.RowSelected += OnSuggestionSelected;
         _quick = new ScrollingList(context, root.Require<IUiControl>("quick_host"), "atc_quick", SuggestionsWidth,
             QuickListRows * Theme.TallRowHeight, fullWhenItFits: true, look: RowLook.Tall);
@@ -554,7 +560,7 @@ public sealed class CommandDetailView : IDisposable
         _suggestions.OnFrame();
         _quick.OnFrame();
         _popup.OnFrame();
-        // TextChanged never fires for typed text on 3.29 (see TextBoxText), so the visible boxes are polled.
+        // Before LECE 1.8.0 TextChanged never fires for typed text (see TextBoxText), so the visible boxes are polled.
         if (_entry is { } shown)
         {
             for (int i = 0; i < shown.Params.Count && i < SlotCount; i++)
@@ -884,7 +890,11 @@ public sealed class CommandDetailView : IDisposable
     public static string SuggestionText(ValueOption option, string kind)
     {
         // Cluster themes and notables are sent as tokens (fire_damage, AfflictionNotable...): the row shows the name.
-        // A theme's detail is "Fire Damage (large, medium)", a timeless jewel's "Lethal Pride (Karui, seed ...)": the row
+        // A theme's detail is "Aura Effect (medium): 3% increased effect of ...": the row leaves out only the sizes.
+        if (kind == AllTheCommandsProtocol.ClusterThemeKind && option.Detail.IndexOf(" (", StringComparison.Ordinal) is int sizes and > 0
+            && option.Detail.IndexOf("): ", sizes, StringComparison.Ordinal) is int grants and > 0)
+            return option.Detail[..sizes] + option.Detail[(grants + 1)..];
+        // Without what it grants it is "Fire Damage (large)", a timeless jewel's "Lethal Pride (Karui, seed ...)": the row
         // shows the name, the tooltip the rest too.
         if (option.Detail.Length > 0 && (kind == AllTheCommandsProtocol.ClusterThemeKind || kind == AllTheCommandsProtocol.TimelessKind))
             return option.Detail.IndexOf(" (", StringComparison.Ordinal) is int paren and > 0 ? option.Detail[..paren] : option.Detail;

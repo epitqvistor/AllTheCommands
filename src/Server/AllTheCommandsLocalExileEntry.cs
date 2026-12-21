@@ -29,6 +29,12 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
     private FoulbornServer? _foulborn;
     private IDisposable? _voidstones;
     private IDisposable? _atlasAll;
+    private IDisposable? _autoDoors;
+    private IDisposable? _shroudWalker;
+    private IDisposable? _campaignReset;
+    private IDisposable? _recipesUnlock;
+    private IDisposable? _wombgifts;
+    private IDisposable? _hiveblood;
     private IDisposable? _customStatRows;
 
     public void Load(IModContext mod)
@@ -67,13 +73,23 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         _serverMod = new AllTheCommandsServerMod(_gatewayHost.Bridge, commandHost, mod.Log, access);
         _serverMod.Attach();
 
-        // This mod's own chat commands, listed in the window with every other (VoidstonesGatewayCommand.cs, AtlasAllGatewayCommand.cs).
+        // This mod's own chat commands, listed in the window with every other (VoidstonesGatewayCommand.cs,
+        // AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, ShroudWalkerGatewayCommand.cs, CampaignResetGatewayCommand.cs,
+        // RecipeUnlockGatewayCommand.cs).
         // Typed or run from the window, they follow the window's rules: only with enabled on, and only for a player whose
-        // chat command table passes ServerAccess (Handler.Voidstones, Handler.AtlasAll).
+        // chat command table passes ServerAccess (Handler.Voidstones, Handler.AtlasAll, Handler.AutoDoors, Handler.ShroudWalker, Handler.WaypointsReset, Handler.QuestsReset, Handler.RecipesUnlock, Handler.Wombgifts, Handler.Hiveblood).
         if (settings.Enabled)
         {
             _voidstones = VoidstonesGatewayCommand.Register(mod.Manifest.Id, access);
             _atlasAll = AtlasAllGatewayCommand.Register(mod.Manifest.Id, access);
+            // /auto_doors and /shroud_walker keep each character's choice in data/mods/all-the-commands/toggles.json.
+            var toggles = new ToggleStore(ToggleStore.DefaultPath, mod.Log);
+            _autoDoors = AutoDoorsGatewayCommand.Register(mod.Manifest.Id, access, mod.Log, toggles);
+            _shroudWalker = ShroudWalkerGatewayCommand.Register(mod.Manifest.Id, access, mod.Log, toggles);
+            _campaignReset = CampaignResetGatewayCommand.Register(mod.Manifest.Id, access);
+            _recipesUnlock = RecipeUnlockGatewayCommand.Register(mod.Manifest.Id, access);
+            _wombgifts = BreachGiftsGatewayCommand.RegisterWombgifts(mod.Manifest.Id, access, mod.Log);
+            _hiveblood = BreachGiftsGatewayCommand.RegisterHiveblood(mod.Manifest.Id, access, mod.Log);
         }
 
         // The Mods rows the client half appends for stats no stock row carries (CustomStatRowsGatewayHost.cs), before the
@@ -100,6 +116,18 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
 
     public void Dispose()
     {
+        _shroudWalker?.Dispose();
+        _shroudWalker = null;
+        _campaignReset?.Dispose();
+        _campaignReset = null;
+        _recipesUnlock?.Dispose();
+        _recipesUnlock = null;
+        _wombgifts?.Dispose();
+        _wombgifts = null;
+        _hiveblood?.Dispose();
+        _hiveblood = null;
+        _autoDoors?.Dispose();
+        _autoDoors = null;
         _atlasAll?.Dispose();
         _atlasAll = null;
         _voidstones?.Dispose();
@@ -229,11 +257,10 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
                 .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
                 .Select(n => (n, "keystone")),
             AllTheCommandsProtocol.ClusterThemeKind => ClusterJewels.Themes
-                .Where(t => !t.Retired && t.Name.Length > 0)
+                .Where(t => t.Name.Length > 0)
                 .GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(g => (g.Key.Replace(' ', '_').ToLowerInvariant(),
-                    $"{g.Key} ({string.Join(", ", g.Select(t => t.Size).Distinct().Order().Select(SizeName))})")),
+                .Select(g => (g.Key.Replace(' ', '_').ToLowerInvariant(), ThemeDetail(g.Key, [.. g.OrderBy(t => t.Size)]))),
             AllTheCommandsProtocol.ClusterNotableKind => ClusterNotables(),
             AllTheCommandsProtocol.ClusterAffixKind => ClusterAffixes(),
             // /unique_jewel and /radius_jewel take the whole name, spaces and all, as their only argument.
@@ -333,6 +360,16 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
             return TimelessJewelCatalog.All.Count(e => e.Name.Contains(first, StringComparison.OrdinalIgnoreCase)) == 1
                 ? first
                 : entry.Name.Replace(' ', '_');
+        }
+
+        /// <summary>A theme as "Aura Effect (medium, no longer drops): 3% increased effect of Non-Curse Auras from your
+        /// Skills": its sizes, those the game no longer gives a new jewel marked, and what each small passive grants.</summary>
+        private static string ThemeDetail(string name, IReadOnlyList<ClusterJewels.Theme> themes)
+        {
+            string sizes = string.Join("; ", themes.Select(t => SizeName(t.Size) + (t.Retired ? ", no longer drops" : "")).Distinct());
+            string grants = string.Join(" / ", themes.Select(t => string.Join(", ", FoulbornGameCatalog.StatLines(t.Stats)))
+                .Where(l => l.Length > 0).Distinct());
+            return grants.Length > 0 ? $"{name} ({sizes}): {grants}" : $"{name} ({sizes})";
         }
 
         private static string SizeName(int size) => size switch { 0 => "small", 1 => "medium", _ => "large" };

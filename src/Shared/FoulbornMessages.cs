@@ -70,6 +70,10 @@ public static class FoulbornProtocol
             || (stat.StartsWith("heist_enchantment_", StringComparison.Ordinal) && stat.EndsWith("_mod_effect_+%", StringComparison.Ordinal))
             || (stat.Contains("_per_", StringComparison.Ordinal) && stat.EndsWith("%_quality", StringComparison.Ordinal)));
 
+    /// <summary>The stats that raise the item's other values by a percentage: what <see cref="MaxFreeEffectPercent"/>
+    /// limits. A Crucible modifier may have one of those <see cref="IsScalingStat"/> refuses, at its own value.</summary>
+    public static bool IsMagnitudeStat(string? stat) => IsEffectStat(stat) || (IsScalingStat(stat) && stat!.EndsWith("_+%", StringComparison.Ordinal));
+
     /// <summary>How many free-mode items <see cref="FreeValueLimit"/> allows to stack one stat: every equipment slot and
     /// flask, with room to spare.</summary>
     public const int FreeStackedItems = 32;
@@ -124,16 +128,21 @@ public static class FoulbornRole
     /// upsides and downsides, which LocalExile cannot add otherwise).</summary>
     public const string FreeScourge = "free_scourge";
 
+    /// <summary>A Crucible passive tree modifier of a weapon, shield or fishing rod (free mode: of any item), one in each of
+    /// <see cref="CrucibleItems.Slots"/> slots (<c>Slot</c>: the tree's column). It goes in the item's scourge list.</summary>
+    public const string Crucible = "crucible";
+
     /// <summary>The roles whose modifier goes in the item's implicit list.</summary>
     public static bool IsImplicit(string role) => role is OwnImplicit or UniqueImplicit or CorruptedImplicit or EldritchImplicit
         or FreeImplicit;
 
     /// <summary>The roles whose modifier goes in the item's explicit list.</summary>
-    public static bool IsExplicit(string role) => !IsImplicit(role) && role is not (FreeEnchant or FreeScourge);
+    public static bool IsExplicit(string role) => !IsImplicit(role) && role is not (FreeEnchant or FreeScourge or Crucible);
 
     /// <summary>Whether <paramref name="role"/> is one of the roles above.</summary>
     public static bool IsKnown(string? role) => role is OwnImplicit or Original or Mutated or UniqueImplicit or Affix
-        or CorruptedImplicit or EldritchImplicit or FreeImplicit or FreeExplicit or FreeEnchant or FreeScourge;
+        or CorruptedImplicit or EldritchImplicit or FreeImplicit or FreeExplicit or FreeEnchant or FreeScourge
+        or Crucible;
 }
 
 /// <summary>Which pool an affix query lists.</summary>
@@ -170,6 +179,15 @@ public static class FoulbornPool
     /// <summary>Free mode: the scourge modifiers of the game data (Hellscape*: upsides, downsides), added as scourge.</summary>
     public const string AnyScourge = "any_scourge";
 
+    /// <summary>The Crucible modifiers of one slot (<see cref="FbModsRequest.Slot"/>) the base can have at the item level,
+    /// each at the best tier it allows.</summary>
+    public const string Crucible = "crucible";
+
+    /// <summary>Free mode: every Crucible modifier, every tier, for any slot.</summary>
+    public const string AnyCrucible = "any_crucible";
+
+    public static bool IsCrucible(string pool) => pool is Crucible or AnyCrucible;
+
     /// <summary>Not a pool: the modifier being edited, at other values (<see cref="FbModTextRequest.Edit"/>).</summary>
     public const string Edit = "edit";
 
@@ -182,6 +200,12 @@ public static class FoulbornPool
 /// Mods.IsUnscalable).</param>
 public sealed record FbStatRange(string Stat, int Min, int Max, bool Scalable = true);
 
+/// <summary>What makes a modifier a Crucible one (WeaponPassiveSkills).</summary>
+/// <param name="Node">The node's Id, the same for each of its tiers.</param>
+/// <param name="Columns">The tree columns it can be in, 0 to 4 (NodeSpawnLocation less 1).</param>
+/// <param name="Doubtful">The server's code names not all of its stats, so it may not work (an estimate).</param>
+public sealed record FbCrucible(string Node, IReadOnlyList<int> Columns, bool Doubtful = false);
+
 /// <summary>One modifier as the browser and the editor show it.</summary>
 /// <param name="Id">Mods.dat Id: what a spec and a preset store.</param>
 /// <param name="Name">The affix name ("Virile"); often empty for unique modifiers.</param>
@@ -192,8 +216,10 @@ public sealed record FbStatRange(string Stat, int Min, int Max, bool Scalable = 
 /// <param name="Lines">The modifier worded as the client words it, with each rolling value as (min-max).</param>
 /// <param name="Source">Where it comes from: the unique it belongs to, "base", the pool name.</param>
 /// <param name="Tier">Tier within its series on this base (1 best), 0 when it has none.</param>
+/// <param name="Crucible">Set when it is a Crucible passive tree modifier.</param>
 public sealed record FbModInfo(string Id, string Name, int Generation, int Level, IReadOnlyList<string> Tags,
-    IReadOnlyList<int> Families, IReadOnlyList<FbStatRange> Stats, IReadOnlyList<string> Lines, string Source, int Tier);
+    IReadOnlyList<int> Families, IReadOnlyList<FbStatRange> Stats, IReadOnlyList<string> Lines, string Source, int Tier,
+    FbCrucible? Crucible = null);
 
 /// <summary>An item class (ItemClasses Id and name) with how many bases, uniques and legacy versions of uniques it has.</summary>
 public sealed record FbClassInfo(string Id, string Name, int Bases, int Uniques, int Legacy = 0);
@@ -230,23 +256,25 @@ public sealed record FbUniquesRequest(int RequestId, string Query, string ClassI
 public sealed record FbUniquesResponse(int RequestId, IReadOnlyList<FbUniqueInfo> Uniques, int Total, int Offset);
 
 /// <summary>C→S: one base's details.</summary>
-public sealed record FbBaseDetailRequest(int RequestId, string BaseId, int ItemLevel);
+/// <param name="Crucible">The Crucible modifiers of the item before: the answer names those this one can have too.</param>
+public sealed record FbBaseDetailRequest(int RequestId, string BaseId, int ItemLevel, IReadOnlyList<string>? Crucible = null);
 
 /// <summary>S→C: the base, its own implicits (with their ranges) and its affix limits.</summary>
 /// <param name="Implicits">The implicits a new item of the base gets, in slot order.</param>
 /// <param name="MaxPrefixes">The rare limit per side for this base (3/3, jewels 2/2).</param>
 public sealed record FbBaseDetailResponse(int RequestId, FbBaseInfo? Base, IReadOnlyList<FbModInfo> Implicits,
-    int MaxPrefixes, int MaxSuffixes, string? Error);
+    int MaxPrefixes, int MaxSuffixes, string? Error, IReadOnlyList<string>? CrucibleFits = null);
 
 /// <summary>C→S: one unique's details.</summary>
-public sealed record FbUniqueDetailRequest(int RequestId, string Name);
+/// <param name="Crucible">As <see cref="FbBaseDetailRequest"/>'s.</param>
+public sealed record FbUniqueDetailRequest(int RequestId, string Name, IReadOnlyList<string>? Crucible = null);
 
 /// <summary>S→C: a unique as the server creates it: its base, implicits and explicits in slot order (each with the
 /// unique's own roll ranges), and its MutatedUnique* (Foulborn) modifiers. <paramref name="MutationSlots"/>, aligned with
 /// Mutations, are the explicit slots each Foulborn modifier may replace (the original it belongs to).</summary>
 public sealed record FbUniqueDetailResponse(int RequestId, FbUniqueInfo? Unique, FbBaseInfo? Base, int ItemLevel,
     IReadOnlyList<FbModInfo> Implicits, IReadOnlyList<FbModInfo> Explicits, IReadOnlyList<FbModInfo> Mutations, string? Error,
-    IReadOnlyList<IReadOnlyList<int>>? MutationSlots = null);
+    IReadOnlyList<IReadOnlyList<int>>? MutationSlots = null, IReadOnlyList<string>? CrucibleFits = null);
 
 /// <summary>C→S: a page of one pool's modifiers that may go on the base.</summary>
 /// <param name="Pool">A <see cref="FoulbornPool"/> value.</param>
@@ -256,8 +284,10 @@ public sealed record FbUniqueDetailResponse(int RequestId, FbUniqueInfo? Unique,
 /// <param name="ExcludeIds">Modifiers already on the item: not listed again.</param>
 /// <param name="ExcludeFamilies">Families of the item's modifiers: a modifier of one of them cannot join the item, so it
 /// is not listed.</param>
+/// <param name="Slot">The Crucible slot (0 to 4) the list is for.</param>
 public sealed record FbModsRequest(int RequestId, string Pool, string BaseId, string Unique, int ItemLevel, string Query,
-    string Side, string Tag, int Offset, int Limit, IReadOnlyList<string> ExcludeIds, IReadOnlyList<int> ExcludeFamilies);
+    string Side, string Tag, int Offset, int Limit, IReadOnlyList<string> ExcludeIds, IReadOnlyList<int> ExcludeFamilies,
+    int Slot = -1);
 
 /// <summary>S→C: the page, the total that matched, and every tag of the whole pool (for the category filter).</summary>
 public sealed record FbModsResponse(int RequestId, string Pool, IReadOnlyList<FbModInfo> Mods, int Total, int Offset,
@@ -266,7 +296,8 @@ public sealed record FbModsResponse(int RequestId, string Pool, IReadOnlyList<Fb
 /// <summary>One modifier of an item spec.</summary>
 /// <param name="Role">A <see cref="FoulbornRole"/> value.</param>
 /// <param name="Values">One value per stat, in the modifier's stat order.</param>
-/// <param name="Slot">For own implicits, originals and mutations: the slot it fills (index in the unique's or base's list).</param>
+/// <param name="Slot">For own implicits, originals and mutations: the slot it fills (index in the unique's or base's list).
+/// For a Crucible modifier: its slot, 0 to 4.</param>
 /// <param name="Fractured">An affix that is fractured.</param>
 /// <param name="Empowered">The one modifier allowed past the top of its range (up to <see cref="FoulbornProtocol.MaxEmpowerPercent"/>%).</param>
 public sealed record FbModChoice(string Id, string Role, IReadOnlyList<int> Values, int Slot = -1, bool Fractured = false,
@@ -351,7 +382,7 @@ public sealed record FbBuildRequest(int RequestId, FbSpec Spec, bool Deliver);
 
 /// <summary>One tooltip line of a built item.</summary>
 /// <param name="Kind">implicit, unique_implicit, corrupted_implicit, eldritch_implicit, explicit, mutated, fractured,
-/// empowered, enchant, crafted.</param>
+/// empowered, enchant, crafted, scourge, crucible.</param>
 /// <param name="Mod">The modifier of the spec (index in <see cref="FbSpec.Mods"/>) the line is of, or -1 for none.</param>
 public sealed record FbPreviewLine(string Text, string Kind, int Mod = -1);
 

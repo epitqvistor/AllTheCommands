@@ -5,12 +5,12 @@ namespace DualMod.AllTheCommands.Server;
 
 /// <summary>Every request handler of the server half, named after its request record (<c>FbBuildRequest</c> is
 /// <see cref="FbBuild"/>), plus <see cref="FbBuildFree"/>, a free-mode build, and this mod's own chat commands
-/// (<see cref="Voidstones"/>, <see cref="AtlasAll"/>), typed or run from the window.</summary>
+/// (<see cref="Voidstones"/>, <see cref="AtlasAll"/>, <see cref="AutoDoors"/>, <see cref="ShroudWalker"/>, <see cref="WaypointsReset"/>, <see cref="QuestsReset"/>, <see cref="RecipesUnlock"/>, <see cref="Wombgifts"/>, <see cref="Hiveblood"/>), typed or run from the window.</summary>
 public enum Handler
 {
     Catalog, Values, Execute, Rolls, RollsBuild,
     FbClasses, FbBases, FbUniques, FbBaseDetail, FbUniqueDetail, FbMods, FbModLookup, FbModText, FbItemText, FbHeldItem, FbImport, FbBuild, FbBuildFree,
-    Voidstones, AtlasAll,
+    Voidstones, AtlasAll, AutoDoors, ShroudWalker, WaypointsReset, QuestsReset, RecipesUnlock, Wombgifts, Hiveblood,
 }
 
 /// <summary>
@@ -31,7 +31,8 @@ public sealed class ServerAccess(ICommandHost host, bool enabled = true, Action<
     /// modifiers, values out of the game's ranges) and an imported item code (always free mode) need /item_give, which
     /// gives an item as composed. Reading the Item Creator's and the roll editor's data needs /item, as they exist only
     /// to make items. /voidstones gives items, so it needs /item; /atlas_all sets saved quest flags and completes the
-    /// Atlas, a GM action with no chat command of its own, so it needs /item too, as the window's other GM actions.</summary>
+    /// Atlas, a GM action with no chat command of its own, so it needs /item too, as the window's other GM actions;
+    /// /auto_doors, /shroud_walker, /waypoints_reset and /quests_reset likewise.</summary>
     public static readonly IReadOnlyDictionary<Handler, string> Commands = new Dictionary<Handler, string>
     {
         [Handler.Catalog] = OwnTable,
@@ -54,6 +55,13 @@ public sealed class ServerAccess(ICommandHost host, bool enabled = true, Action<
         [Handler.FbBuildFree] = "item_give",
         [Handler.Voidstones] = "item",
         [Handler.AtlasAll] = "item",
+        [Handler.AutoDoors] = "item",
+        [Handler.ShroudWalker] = "item",
+        [Handler.WaypointsReset] = "item",
+        [Handler.QuestsReset] = "item",
+        [Handler.RecipesUnlock] = "item",
+        [Handler.Wombgifts] = "item",
+        [Handler.Hiveblood] = "item",
     }.ToFrozenDictionary();
 
     /// <summary>Why nobody may use the window: the server's <c>enabled</c> setting is off. Null when it is on.</summary>

@@ -103,7 +103,8 @@ public sealed class FoulbornServer : IDisposable
             if (Catalog(connectionId, Handler.FbBaseDetail, out string? error) is not { } catalog)
                 return new FbBaseDetailResponse(request.RequestId, null, [], 0, 0, error);
             return catalog.BaseDetail(request.BaseId) is { } detail
-                ? new FbBaseDetailResponse(request.RequestId, detail.Base, detail.Implicits, detail.MaxPrefixes, detail.MaxSuffixes, null)
+                ? new FbBaseDetailResponse(request.RequestId, detail.Base, detail.Implicits, detail.MaxPrefixes, detail.MaxSuffixes, null,
+                    CrucibleFits(catalog, request.Crucible, FoulbornMode.Base, "", request.BaseId, request.ItemLevel))
                 : new FbBaseDetailResponse(request.RequestId, null, [], 0, 0, $"No craftable base \"{request.BaseId}\".");
         }, ex => new FbBaseDetailResponse(request.RequestId, null, [], 0, 0, ex.Message));
 
@@ -112,9 +113,24 @@ public sealed class FoulbornServer : IDisposable
         {
             if (Catalog(connectionId, Handler.FbUniqueDetail, out string? error) is not { } catalog)
                 return new FbUniqueDetailResponse(request.RequestId, null, null, 0, [], [], [], error);
-            return (catalog.UniqueDetail(request.Name) ?? new FbUniqueDetailResponse(0, null, null, 0, [], [], [],
-                $"The server cannot create \"{request.Name}\".")) with { RequestId = request.RequestId };
+            var detail = catalog.UniqueDetail(request.Name) ?? new FbUniqueDetailResponse(0, null, null, 0, [], [], [],
+                $"The server cannot create \"{request.Name}\".");
+            return detail with
+            {
+                RequestId = request.RequestId,
+                CrucibleFits = detail.Unique is null ? null
+                    : CrucibleFits(catalog, request.Crucible, FoulbornMode.Unique, request.Name, "", detail.ItemLevel),
+            };
         }, ex => new FbUniqueDetailResponse(request.RequestId, null, null, 0, [], [], [], ex.Message));
+
+    /// <summary>Which of the last item's Crucible modifiers this one can have too; null when none was asked about.</summary>
+    private static IReadOnlyList<string>? CrucibleFits(IFoulbornCatalog catalog, IReadOnlyList<string>? ids, string mode, string unique,
+        string baseId, int itemLevel)
+    {
+        if (ids is not { Count: > 0 }) return null;
+        var context = catalog.Context(new FbSpec(mode, unique, baseId, "rare", Math.Clamp(itemLevel, 1, 100), 0, false, []), out _);
+        return [.. ids.Take(CrucibleItems.Slots).Where(id => context?.Crucible?.Invoke(id) is not null)];
+    }
 
     public FbModsResponse Mods(string connectionId, FbModsRequest request) =>
         Guard(() =>
@@ -124,6 +140,11 @@ public sealed class FoulbornServer : IDisposable
             if (catalog.Pool(request.Pool, request.BaseId, request.Unique, Math.Clamp(request.ItemLevel, 1, 100), out error) is not { } pool)
                 return new FbModsResponse(request.RequestId, request.Pool, [], 0, 0, [], error);
             var (excludedIds, excludedFamilies) = Excluded(request);
+            if (request.Pool == FoulbornPool.Crucible)
+            {
+                pool = CrucibleNodes.ForSlot(pool, request.Slot, excludedIds);
+                excludedIds = [];
+            }
             var matches = FilterMods(pool.Where(m => !excludedIds.Contains(m.Id) && !m.Families.Any(excludedFamilies.Contains)),
                 request.Query, request.Side, request.Tag);
             var (page, offset) = Page(matches, request.Offset, request.Limit);
@@ -179,7 +200,7 @@ public sealed class FoulbornServer : IDisposable
                         else problems.Add($"{label}: {made1.Message}");
                         continue;
                     }
-                    var spec = code.ToSpec();
+                    var spec = code.ToSpec(catalog.AnyMod);
                     if (catalog.Context(spec, out string? contextError) is not { } context) { problems.Add($"{label}: {contextError}"); continue; }
                     if (FoulbornRules.CheckFree(spec, context, catalog.AnyMod, out var errors) is not { } plan)
                     {

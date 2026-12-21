@@ -3,7 +3,7 @@
   "name": "All The Commands",
   "description": "An in-game window that runs the chat commands (GM Commands, the server's own and other mods') from organised, searchable panels, and an Item Creator for Foulborn uniques and base items.",
   "author": "epitqvistor",
-  "version": "2.8.3",
+  "version": "2.17.1",
   "compatibleClientVersions": [
     "0.7.3-beta"
   ],
@@ -35,14 +35,16 @@
       "Metadata/UI/Mods/all-the-commands/ListRowModifier.ui",
       "Metadata/UI/Mods/all-the-commands/ListRowCard.ui",
       "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Ui.dds",
-      "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Ui.dds.header"
+      "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Ui.dds.header",
+      "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Sockets.dds",
+      "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Sockets.dds.header"
     ],
     "replaces": [],
     "datPatches": [
       "patches/all-the-commands.datpatch.json"
     ],
     "rawAccess": true,
-    "rawAccessJustification": "Reads and sets the text of .ui TextBoxes on 3.29.3d, where LECE's ui_textbox_get_text/set_text reject them (their vtable is the derived TextBox at image_base+0x30321C0, not +0x30321A0): reads the content wstring at +0x338 after VirtualQuery checks, and writes through the game's own set-text (interface +0x298, slot 2) only when the vtable slots match. No hooks or patches; remove once LECE accepts these text boxes.",
+    "rawAccessJustification": "Reads and sets the text of .ui TextBoxes on 3.29.3d, where LECE before 1.8.0 rejects them in ui_textbox_get_text/set_text (their vtable is the derived TextBox at image_base+0x30321C0, not +0x30321A0): reads the content wstring at +0x338 after VirtualQuery checks, and writes through the game's own set-text (interface +0x298, slot 2) only when the vtable slots match. No hooks or patches; remove once the mod requires LECE 1.8.0.",
     "customOpcodes": [],
     "gealBuiltins": [],
     "customControls": [],
@@ -359,6 +361,30 @@
         "y2": 395
       },
       {
+        "name": "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffHover",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Sockets.dds",
+        "x1": 4,
+        "y1": 76,
+        "x2": 35,
+        "y2": 103
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffNormal",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Sockets.dds",
+        "x1": 220,
+        "y1": 4,
+        "x2": 251,
+        "y2": 31
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffPressed",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Sockets.dds",
+        "x1": 44,
+        "y1": 76,
+        "x2": 75,
+        "y2": 103
+      },
+      {
         "name": "Art/2DArt/UIImages/Mods/all-the-commands/Ornament",
         "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Ui.dds",
         "x1": 348,
@@ -421,6 +447,30 @@
         "y1": 452,
         "x2": 203,
         "y2": 455
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/all-the-commands/SocketEHover",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Sockets.dds",
+        "x1": 76,
+        "y1": 4,
+        "x2": 139,
+        "y2": 67
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/all-the-commands/SocketENormal",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Sockets.dds",
+        "x1": 4,
+        "y1": 4,
+        "x2": 67,
+        "y2": 67
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/all-the-commands/SocketEPressed",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/all-the-commands/Sockets.dds",
+        "x1": 148,
+        "y1": 4,
+        "x2": 211,
+        "y2": 67
       },
       {
         "name": "Art/2DArt/UIImages/Mods/all-the-commands/Tick",

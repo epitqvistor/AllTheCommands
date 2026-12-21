@@ -19,6 +19,11 @@
     <Compile Include="..\..\src\Server\UniqueRollsGatewayHost.cs" Link="UniqueRollsGatewayHost.cs" />
     <Compile Include="..\..\src\Server\VoidstonesGatewayCommand.cs" Link="VoidstonesGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\AtlasAllGatewayCommand.cs" Link="AtlasAllGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\AutoDoorsGatewayCommand.cs" Link="AutoDoorsGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\ShroudWalkerGatewayCommand.cs" Link="ShroudWalkerGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\CampaignResetGatewayCommand.cs" Link="CampaignResetGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\RecipeUnlockGatewayCommand.cs" Link="RecipeUnlockGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\BreachGiftsGatewayCommand.cs" Link="BreachGiftsGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CustomStatRowsGatewayHost.cs" Link="CustomStatRowsGatewayHost.cs" />
   </ItemGroup>
   <ItemGroup>

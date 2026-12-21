@@ -81,7 +81,12 @@ public sealed class ScrollingList : IDisposable
     private readonly bool _fullWhenItFits;
 
     /// <summary>How many characters one row shows before its text is cut (for wrapping long texts into rows).</summary>
-    public int RowChars => TextFit.Chars(_rowWidth - (_look != RowLook.Plain ? 2 * TallInset : 10f), _charWidth);
+    public int RowChars => CharsIn(_rowWidth);
+
+    /// <summary><see cref="RowChars"/> of rows with or without a scrollbar beside them, before the rows are set.</summary>
+    public int CharsFor(bool scrolls) => CharsIn(_width - (scrolls ? ScrollbarRoom : PagedRoom));
+
+    private int CharsIn(float rowWidth) => TextFit.Chars(rowWidth - (_look != RowLook.Plain ? 2 * TallInset : 10f), _charWidth);
 
     /// <summary>The width a card's text has, beside the scrollbar or not.</summary>
     public float CardTextWidth(bool scrolls) => _width - (scrolls ? ScrollbarRoom : PagedRoom) - 2 * CardInset;
@@ -233,17 +238,13 @@ public sealed class ScrollingList : IDisposable
         ClearRows();
         _rows = rows;
         _selected = -1;
-        if (_fullWhenItFits) _rowWidth = _width - (rows.Count * _rowHeight > _height ? ScrollbarRoom : PagedRoom);
-
-        _firstLine.Clear();
-        _lines.Clear();
-        for (int e = 0; e < rows.Count; e++)
+        if (_fullWhenItFits) _rowWidth = _width - PagedRoom;
+        MakeLines();
+        if (_fullWhenItFits && _lines.Count * _rowHeight > _height)
         {
-            _firstLine.Add(_lines.Count);
-            int chars = _look != RowLook.Plain ? RowChars - (rows[e].Icon is null ? 0 : (int)MathF.Ceiling((IconInset - TallInset) / _charWidth))
-                : TextChars(rows[e], RowChars, NoteChars);
-            foreach (string text in Lines(rows[e].Text, chars, _wrap))
-                _lines.Add((rows[e], text, e));
+            // Narrower rows may wrap into more lines.
+            _rowWidth = _width - ScrollbarRoom;
+            MakeLines();
         }
         // Each row is a native window load (about 0.3 ms): the first screens now, the rest over the next frames.
         BuildLines(FirstBuild);
@@ -260,6 +261,20 @@ public sealed class ScrollingList : IDisposable
 
         if (selectIndex >= 0 && selectIndex < rows.Count && rows[selectIndex].Selectable)
             Highlight(selectIndex);
+    }
+
+    private void MakeLines()
+    {
+        _firstLine.Clear();
+        _lines.Clear();
+        for (int e = 0; e < _rows.Count; e++)
+        {
+            _firstLine.Add(_lines.Count);
+            int chars = _look != RowLook.Plain ? RowChars - (_rows[e].Icon is null ? 0 : (int)MathF.Ceiling((IconInset - TallInset) / _charWidth))
+                : TextChars(_rows[e], RowChars, NoteChars);
+            foreach (string text in Lines(_rows[e].Text, chars, _wrap))
+                _lines.Add((_rows[e], text, e));
+        }
     }
 
     /// <summary>Rows made in the frame the list is filled: what shows, plus a wheel notch; the rest follow a frame later.</summary>
@@ -623,6 +638,15 @@ public sealed class ScrollingList : IDisposable
 
     /// <summary>How far the list is scrolled, in layout units (a whole number of rows).</summary>
     public float Top => _settledTop;
+
+    /// <summary>The entry at the top of the list.</summary>
+    public int TopIndex => _lines.Count == 0 ? 0 : _lines[Math.Clamp((int)(_settledTop / _rowHeight), 0, _lines.Count - 1)].Entry;
+
+    /// <summary>Scrolls so the entry is at the top, as far as there are rows.</summary>
+    public void ScrollToStart(int index)
+    {
+        if (index >= 0 && index < _rows.Count) ScrollToTop(_firstLine[index] * _rowHeight);
+    }
 
     /// <summary>Scrolls so the content starts this far down, as far as there are rows.</summary>
     public void ScrollToTop(float top)

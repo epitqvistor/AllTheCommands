@@ -1211,7 +1211,7 @@ begin Frame
 		begin Label
 			id = browser_title;
 			location = 70, 24;
-			size = 240, 34;
+			size = 204, 34;
 			auto_size = false;
 			text_align = MiddleLeft;
 			font = Fonts.NormalSC;
@@ -1230,8 +1230,8 @@ begin Frame
 
 		begin Label
 			id = browser_hint;
-			location = 320, 24;
-			size = 644, 34;
+			location = 276, 24;
+			size = 688, 34;
 			auto_size = false;
 			text_align = MiddleRight;
 			font = Fonts.SmallNormalSC;
@@ -2866,6 +2866,587 @@ begin Frame
 	end
 
 	begin Frame
+		id = crucible_panel;
+		location = 578, 106;
+		size = 988, 1118;
+		visible = false;
+		background = "Art/2DArt/UIImages/Mods/all-the-commands/Panel", tile;
+		border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+		border_position = inside;
+
+		begin Label
+			id = crucible_title;
+			location = 24, 24;
+			size = 300, 34;
+			auto_size = false;
+			text_align = MiddleLeft;
+			font = Fonts.NormalSC;
+			foreground_colour = rgb( 255, 122, 92 );
+			outline_colour = rgb( 0, 0, 0 );
+			text = "Crucible modifiers";
+		end
+
+		begin Frame
+			id = crucible_title_rule;
+			location = 24, 62;
+			size = 940, 2;
+			mouse_enabled = false;
+			background_colour = argb( 255, 156, 45, 45 );
+		end
+
+		begin Frame
+			id = crucible_slots_host;
+			location = 24, 76;
+			size = 948, 210;
+		end
+
+		begin Frame
+			id = crucible_search_box_edge;
+			location = 24, 302;
+			size = 762, 46;
+			mouse_enabled = false;
+			background_colour = argb( 255, 7, 5, 5 );
+			border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+			border_position = inside;
+		end
+
+		begin TextBox
+			id = crucible_search_box;
+			location = 30, 304;
+			size = 750, 42;
+			font = Fonts[ "TextBox" ].Normal;
+			caret_colour = Colours.White;
+			foreground_colour = rgb( 255, 246, 238 );
+			background_colour = argb( 0, 0, 0, 0 );
+			pixel_border_colour = argb( 0, 0, 0, 0 );
+			text = "";
+		end
+
+		begin Label
+			id = crucible_search_placeholder;
+			location = 672, 302;
+			size = 100, 46;
+			auto_size = false;
+			text_align = MiddleRight;
+			font = Fonts.SmallNormalSC;
+			foreground_colour = rgb( 196, 174, 164 );
+			mouse_enabled = false;
+			text = "search";
+		end
+
+		begin Button
+			id = crucible_empty_button;
+			location = 794, 301;
+			size = 170, 48;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_empty_button_edge;
+				location = 0, 0;
+				size = 170, 48;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_empty_label;
+				location = 0, 0;
+				size = 170, 48;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "Empty slot";
+			end
+		end
+
+		begin Label
+			id = crucible_hint;
+			location = 24, 354;
+			size = 940, 32;
+			auto_size = false;
+			text_align = MiddleLeft;
+			font = Fonts.SmallNormalSC;
+			foreground_colour = rgb( 224, 207, 198 );
+			text = "";
+		end
+
+		begin Frame
+			id = crucible_list_host;
+			location = 24, 392;
+			size = 948, 630;
+		end
+
+		begin Button
+			id = crucible_prev_button;
+			location = 24, 1050;
+			size = 56, 44;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_prev_button_edge;
+				location = 0, 0;
+				size = 56, 44;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_prev_label;
+				location = 0, 0;
+				size = 56, 44;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "<";
+			end
+		end
+
+		begin Button
+			id = crucible_page_0_button;
+			location = 148, 1050;
+			size = 56, 44;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_page_0_edge;
+				location = 0, 0;
+				size = 56, 44;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Frame
+				id = crucible_page_0_highlight;
+				location = 0, 0;
+				size = 56, 44;
+				visible = false;
+				background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_page_0_label;
+				location = 0, 0;
+				size = 56, 44;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormal;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "";
+			end
+		end
+
+		begin Button
+			id = crucible_page_1_button;
+			location = 210, 1050;
+			size = 56, 44;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_page_1_edge;
+				location = 0, 0;
+				size = 56, 44;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Frame
+				id = crucible_page_1_highlight;
+				location = 0, 0;
+				size = 56, 44;
+				visible = false;
+				background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_page_1_label;
+				location = 0, 0;
+				size = 56, 44;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormal;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "";
+			end
+		end
+
+		begin Button
+			id = crucible_page_2_button;
+			location = 272, 1050;
+			size = 56, 44;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_page_2_edge;
+				location = 0, 0;
+				size = 56, 44;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Frame
+				id = crucible_page_2_highlight;
+				location = 0, 0;
+				size = 56, 44;
+				visible = false;
+				background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_page_2_label;
+				location = 0, 0;
+				size = 56, 44;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormal;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "";
+			end
+		end
+
+		begin Button
+			id = crucible_page_3_button;
+			location = 334, 1050;
+			size = 56, 44;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_page_3_edge;
+				location = 0, 0;
+				size = 56, 44;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Frame
+				id = crucible_page_3_highlight;
+				location = 0, 0;
+				size = 56, 44;
+				visible = false;
+				background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_page_3_label;
+				location = 0, 0;
+				size = 56, 44;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormal;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "";
+			end
+		end
+
+		begin Button
+			id = crucible_page_4_button;
+			location = 396, 1050;
+			size = 56, 44;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_page_4_edge;
+				location = 0, 0;
+				size = 56, 44;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Frame
+				id = crucible_page_4_highlight;
+				location = 0, 0;
+				size = 56, 44;
+				visible = false;
+				background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_page_4_label;
+				location = 0, 0;
+				size = 56, 44;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormal;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "";
+			end
+		end
+
+		begin Button
+			id = crucible_page_5_button;
+			location = 458, 1050;
+			size = 56, 44;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_page_5_edge;
+				location = 0, 0;
+				size = 56, 44;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Frame
+				id = crucible_page_5_highlight;
+				location = 0, 0;
+				size = 56, 44;
+				visible = false;
+				background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_page_5_label;
+				location = 0, 0;
+				size = 56, 44;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormal;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "";
+			end
+		end
+
+		begin Button
+			id = crucible_page_6_button;
+			location = 520, 1050;
+			size = 56, 44;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_page_6_edge;
+				location = 0, 0;
+				size = 56, 44;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Frame
+				id = crucible_page_6_highlight;
+				location = 0, 0;
+				size = 56, 44;
+				visible = false;
+				background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_page_6_label;
+				location = 0, 0;
+				size = 56, 44;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormal;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "";
+			end
+		end
+
+		begin Button
+			id = crucible_next_button;
+			location = 86, 1050;
+			size = 56, 44;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = crucible_next_button_edge;
+				location = 0, 0;
+				size = 56, 44;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = crucible_next_label;
+				location = 0, 0;
+				size = 56, 44;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = ">";
+			end
+		end
+	end
+
+	begin Frame
+		id = view_switch;
+		location = 1222, 122;
+		size = 320, 40;
+		visible = false;
+		background_colour = argb( 255, 7, 5, 5 );
+		border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+		border_position = inside;
+
+		begin BasicButton
+			id = view_switch_0_button;
+			location = 0, 0;
+			size = 160, 40;
+			mouse_enabled = true;
+			background_colour = argb( 0, 0, 0, 0 );
+
+			begin Frame
+				id = view_switch_0_edge;
+				location = 0, 0;
+				size = 160, 40;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+				border_position = inside;
+			end
+
+			begin Frame
+				id = view_switch_0_highlight;
+				location = 0, 0;
+				size = 160, 40;
+				visible = false;
+				background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = view_switch_0_label;
+				location = 0, 0;
+				size = 160, 40;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 224, 207, 198 );
+				mouse_enabled = false;
+				text = "Modifiers";
+			end
+		end
+
+		begin BasicButton
+			id = view_switch_1_button;
+			location = 160, 0;
+			size = 160, 40;
+			mouse_enabled = true;
+			background_colour = argb( 0, 0, 0, 0 );
+
+			begin Frame
+				id = view_switch_1_edge;
+				location = 0, 0;
+				size = 160, 40;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+				border_position = inside;
+			end
+
+			begin Frame
+				id = view_switch_1_highlight;
+				location = 0, 0;
+				size = 160, 40;
+				visible = false;
+				background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = view_switch_1_label;
+				location = 0, 0;
+				size = 160, 40;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 224, 207, 198 );
+				mouse_enabled = false;
+				text = "Crucible 0/5";
+			end
+		end
+	end
+
+	begin Frame
 		id = preview_panel;
 		location = 1584, 106;
 		size = 746, 1118;
@@ -3066,7 +3647,7 @@ begin Frame
 
 		begin Frame
 			id = custom_group;
-			location = 24, 286;
+			location = 24, 386;
 			size = 698, 78;
 
 			begin Label
@@ -3400,7 +3981,7 @@ begin Frame
 		begin Button
 			id = vestigial_button;
 			location = 24, 848;
-			size = 345, 46;
+			size = 180, 46;
 			mouse_enabled = true;
 			draw_mode = DrawModeStretched;
 			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
@@ -3410,7 +3991,7 @@ begin Frame
 			begin Frame
 				id = vestigial_button_edge;
 				location = 0, 0;
-				size = 345, 46;
+				size = 180, 46;
 				mouse_enabled = false;
 				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
 				border_position = inside;
@@ -3419,7 +4000,7 @@ begin Frame
 			begin Label
 				id = vestigial_label;
 				location = 0, 0;
-				size = 345, 46;
+				size = 180, 46;
 				auto_size = false;
 				text_align = MiddleCentre;
 				font = Fonts.SmallNormalSC;
@@ -3431,8 +4012,8 @@ begin Frame
 
 		begin Button
 			id = foulborn_button;
-			location = 377, 848;
-			size = 345, 46;
+			location = 212, 848;
+			size = 204, 46;
 			mouse_enabled = true;
 			draw_mode = DrawModeStretched;
 			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
@@ -3442,7 +4023,7 @@ begin Frame
 			begin Frame
 				id = foulborn_button_edge;
 				location = 0, 0;
-				size = 345, 46;
+				size = 204, 46;
 				mouse_enabled = false;
 				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
 				border_position = inside;
@@ -3451,13 +4032,45 @@ begin Frame
 			begin Label
 				id = foulborn_label;
 				location = 0, 0;
-				size = 345, 46;
+				size = 204, 46;
 				auto_size = false;
 				text_align = MiddleCentre;
 				font = Fonts.SmallNormalSC;
 				foreground_colour = rgb( 255, 246, 238 );
 				mouse_enabled = false;
 				text = "Foulborn: auto";
+			end
+		end
+
+		begin Button
+			id = sockets_button;
+			location = 424, 848;
+			size = 298, 46;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = sockets_button_edge;
+				location = 0, 0;
+				size = 298, 46;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = sockets_label;
+				location = 0, 0;
+				size = 298, 46;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "Sockets";
 			end
 		end
 
@@ -3679,6 +4292,864 @@ begin Frame
 			id = class_popup_host_3;
 			location = 905, 5;
 			size = 300, 576;
+		end
+	end
+
+	begin Frame
+		id = socket_popup;
+		location = 1608, 632;
+		size = 698, 314;
+		visible = false;
+		background = "Art/2DArt/UIImages/Mods/all-the-commands/Panel", tile;
+		mouse_enabled = true;
+		border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+		border_position = inside;
+
+		begin Label
+			id = socket_caption;
+			location = 10, 8;
+			size = 678, 28;
+			auto_size = false;
+			text_align = MiddleCentre;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 224, 207, 198 );
+			text = "Click a socket to change its colour";
+		end
+
+		begin Label
+			id = socket_caption_links;
+			location = 10, 36;
+			size = 678, 28;
+			auto_size = false;
+			text_align = MiddleCentre;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 224, 207, 198 );
+			text = "Click the gap between two to link them";
+		end
+
+		begin Button
+			id = socket_0_R_button;
+			location = 127, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+		end
+
+		begin Button
+			id = socket_0_G_button;
+			location = 127, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+		end
+
+		begin Button
+			id = socket_0_B_button;
+			location = 127, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+		end
+
+		begin Button
+			id = socket_0_W_button;
+			location = 127, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+		end
+
+		begin Button
+			id = socket_0_A_button;
+			location = 127, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+		end
+
+		begin Button
+			id = socket_0_D_button;
+			location = 127, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+		end
+
+		begin Button
+			id = socket_0_E_button;
+			location = 127, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketENormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEPressed";
+		end
+
+		begin Label
+			id = socket_0_letter;
+			location = 127, 126;
+			size = 54, 28;
+			auto_size = false;
+			text_align = MiddleCentre;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 224, 207, 198 );
+			mouse_enabled = false;
+			text = "";
+		end
+
+		begin Button
+			id = socket_1_R_button;
+			location = 205, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+		end
+
+		begin Button
+			id = socket_1_G_button;
+			location = 205, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+		end
+
+		begin Button
+			id = socket_1_B_button;
+			location = 205, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+		end
+
+		begin Button
+			id = socket_1_W_button;
+			location = 205, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+		end
+
+		begin Button
+			id = socket_1_A_button;
+			location = 205, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+		end
+
+		begin Button
+			id = socket_1_D_button;
+			location = 205, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+		end
+
+		begin Button
+			id = socket_1_E_button;
+			location = 205, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketENormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEPressed";
+		end
+
+		begin Label
+			id = socket_1_letter;
+			location = 205, 126;
+			size = 54, 28;
+			auto_size = false;
+			text_align = MiddleCentre;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 224, 207, 198 );
+			mouse_enabled = false;
+			text = "";
+		end
+
+		begin Button
+			id = socket_2_R_button;
+			location = 283, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+		end
+
+		begin Button
+			id = socket_2_G_button;
+			location = 283, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+		end
+
+		begin Button
+			id = socket_2_B_button;
+			location = 283, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+		end
+
+		begin Button
+			id = socket_2_W_button;
+			location = 283, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+		end
+
+		begin Button
+			id = socket_2_A_button;
+			location = 283, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+		end
+
+		begin Button
+			id = socket_2_D_button;
+			location = 283, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+		end
+
+		begin Button
+			id = socket_2_E_button;
+			location = 283, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketENormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEPressed";
+		end
+
+		begin Label
+			id = socket_2_letter;
+			location = 283, 126;
+			size = 54, 28;
+			auto_size = false;
+			text_align = MiddleCentre;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 224, 207, 198 );
+			mouse_enabled = false;
+			text = "";
+		end
+
+		begin Button
+			id = socket_3_R_button;
+			location = 361, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+		end
+
+		begin Button
+			id = socket_3_G_button;
+			location = 361, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+		end
+
+		begin Button
+			id = socket_3_B_button;
+			location = 361, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+		end
+
+		begin Button
+			id = socket_3_W_button;
+			location = 361, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+		end
+
+		begin Button
+			id = socket_3_A_button;
+			location = 361, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+		end
+
+		begin Button
+			id = socket_3_D_button;
+			location = 361, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+		end
+
+		begin Button
+			id = socket_3_E_button;
+			location = 361, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketENormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEPressed";
+		end
+
+		begin Label
+			id = socket_3_letter;
+			location = 361, 126;
+			size = 54, 28;
+			auto_size = false;
+			text_align = MiddleCentre;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 224, 207, 198 );
+			mouse_enabled = false;
+			text = "";
+		end
+
+		begin Button
+			id = socket_4_R_button;
+			location = 439, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+		end
+
+		begin Button
+			id = socket_4_G_button;
+			location = 439, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+		end
+
+		begin Button
+			id = socket_4_B_button;
+			location = 439, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+		end
+
+		begin Button
+			id = socket_4_W_button;
+			location = 439, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+		end
+
+		begin Button
+			id = socket_4_A_button;
+			location = 439, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+		end
+
+		begin Button
+			id = socket_4_D_button;
+			location = 439, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+		end
+
+		begin Button
+			id = socket_4_E_button;
+			location = 439, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketENormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEPressed";
+		end
+
+		begin Label
+			id = socket_4_letter;
+			location = 439, 126;
+			size = 54, 28;
+			auto_size = false;
+			text_align = MiddleCentre;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 224, 207, 198 );
+			mouse_enabled = false;
+			text = "";
+		end
+
+		begin Button
+			id = socket_5_R_button;
+			location = 517, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketRed";
+		end
+
+		begin Button
+			id = socket_5_G_button;
+			location = 517, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketGreen";
+		end
+
+		begin Button
+			id = socket_5_B_button;
+			location = 517, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketBlue";
+		end
+
+		begin Button
+			id = socket_5_W_button;
+			location = 517, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketWhite";
+		end
+
+		begin Button
+			id = socket_5_A_button;
+			location = 517, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/AbyssSocket";
+		end
+
+		begin Button
+			id = socket_5_D_button;
+			location = 517, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			hover_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+			pressed_image = "Art/2DArt/UIImages/InGame/DelveSocket";
+		end
+
+		begin Button
+			id = socket_5_E_button;
+			location = 517, 70;
+			size = 54, 54;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketENormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/SocketEPressed";
+		end
+
+		begin Label
+			id = socket_5_letter;
+			location = 517, 126;
+			size = 54, 28;
+			auto_size = false;
+			text_align = MiddleCentre;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 224, 207, 198 );
+			mouse_enabled = false;
+			text = "";
+		end
+
+		begin Button
+			id = link_0_on_button;
+			location = 168, 87;
+			size = 50, 20;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+		end
+
+		begin Button
+			id = link_0_off_button;
+			location = 181, 83;
+			size = 24, 28;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffPressed";
+		end
+
+		begin Button
+			id = link_1_on_button;
+			location = 246, 87;
+			size = 50, 20;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+		end
+
+		begin Button
+			id = link_1_off_button;
+			location = 259, 83;
+			size = 24, 28;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffPressed";
+		end
+
+		begin Button
+			id = link_2_on_button;
+			location = 324, 87;
+			size = 50, 20;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+		end
+
+		begin Button
+			id = link_2_off_button;
+			location = 337, 83;
+			size = 24, 28;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffPressed";
+		end
+
+		begin Button
+			id = link_3_on_button;
+			location = 402, 87;
+			size = 50, 20;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+		end
+
+		begin Button
+			id = link_3_off_button;
+			location = 415, 83;
+			size = 24, 28;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffPressed";
+		end
+
+		begin Button
+			id = link_4_on_button;
+			location = 480, 87;
+			size = 50, 20;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			hover_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+			pressed_image = "Art/2DArt/UIImages/InGame/ItemsSocketConnection";
+		end
+
+		begin Button
+			id = link_4_off_button;
+			location = 493, 83;
+			size = 24, 28;
+			visible = false;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/LinkOffPressed";
+		end
+
+		begin Frame
+			id = socket_text_box_edge;
+			location = 10, 166;
+			size = 530, 46;
+			mouse_enabled = false;
+			background_colour = argb( 255, 7, 5, 5 );
+			border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+			border_position = inside;
+		end
+
+		begin TextBox
+			id = socket_text_box;
+			location = 16, 168;
+			size = 518, 42;
+			font = Fonts[ "TextBox" ].Normal;
+			caret_colour = Colours.White;
+			foreground_colour = rgb( 255, 246, 238 );
+			background_colour = argb( 0, 0, 0, 0 );
+			pixel_border_colour = argb( 0, 0, 0, 0 );
+			text = "";
+		end
+
+		begin Button
+			id = socket_use_button;
+			location = 548, 166;
+			size = 140, 46;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = socket_use_button_edge;
+				location = 0, 0;
+				size = 140, 46;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = socket_use_label;
+				location = 0, 0;
+				size = 140, 46;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "Use text";
+			end
+		end
+
+		begin Button
+			id = socket_base_button;
+			location = 10, 220;
+			size = 335, 46;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = socket_base_button_edge;
+				location = 0, 0;
+				size = 335, 46;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = socket_base_label;
+				location = 0, 0;
+				size = 335, 46;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "Base default";
+			end
+		end
+
+		begin Button
+			id = socket_close_button;
+			location = 353, 220;
+			size = 335, 46;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = socket_close_button_edge;
+				location = 0, 0;
+				size = 335, 46;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = socket_close_label;
+				location = 0, 0;
+				size = 335, 46;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "Close";
+			end
+		end
+
+		begin Label
+			id = socket_error;
+			location = 10, 274;
+			size = 678, 32;
+			auto_size = false;
+			text_align = MiddleLeft;
+			font = Fonts.SmallNormal;
+			foreground_colour = rgb( 255, 179, 163 );
+			text = "";
 		end
 	end
 

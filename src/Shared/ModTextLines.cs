@@ -5,12 +5,14 @@ namespace DualMod.AllTheCommands.Shared;
 /// <summary>
 /// The modifier lines of a pasted text: plain lines, an item copied in game, or one copied from Path of Building. What is
 /// not a modifier (name, rarity, sockets, separators...) is left out, and what Path of Building or the game marks an
-/// implicit, enchantment, scourge or fractured line with becomes a tag in front: "{implicit}", "{enchant}", "{scourge}",
-/// "{fractured}". The game's advanced copy ("{ Prefix Modifier ... }" over "+90(80-99) to maximum Life") is read too.
+/// implicit, enchantment, scourge, Crucible or fractured line with becomes a tag in front: "{implicit}", "{enchant}",
+/// "{scourge}", "{crucible}", "{fractured}". Of an item with variants (Path of Building writes the lines of every one)
+/// only the selected ones' lines are taken, and no "{disabled}" line. The game's advanced copy ("{ Prefix Modifier ... }"
+/// over "+90(80-99) to maximum Life") is read too.
 /// </summary>
 public static partial class ModTextLines
 {
-    public const string Implicit = "implicit", Enchant = "enchant", Scourge = "scourge", Fractured = "fractured";
+    public const string Implicit = "implicit", Enchant = "enchant", Scourge = "scourge", Crucible = "crucible", Fractured = "fractured";
 
     /// <summary>Longest line read.</summary>
     public const int MaxLength = 300;
@@ -26,6 +28,9 @@ public static partial class ModTextLines
         // "Recovers 60 Life over 6 Seconds" for one), and what follows its explicits is flavour and help text.
         bool copied = all.Any(l => Rarity().IsMatch(l)) && all.Any(l => l.StartsWith("--", StringComparison.Ordinal));
         bool properties = copied && all.Any(l => ItemLevel().IsMatch(l));
+        var selection = new PobSelection(all);
+        // Path of Building writes the bases of an item's variants, marked like modifiers, over its "Implicits:" count.
+        bool head = all.Any(l => Implicits().IsMatch(l));
         foreach (string line in all)
         {
             if (line.Length == 0 || line.Length > MaxLength) continue;
@@ -33,7 +38,7 @@ public static partial class ModTextLines
             if (Rarity().Match(line) is { Success: true } rarity)
             {
                 // The item's name and base follow (a magic or normal item has its name only).
-                skip = rarity.Groups[1].Value.ToLowerInvariant() is "rare" or "unique" ? 2 : 1;
+                skip = rarity.Groups[1].Value.ToLowerInvariant() is "rare" or "unique" or "relic" ? 2 : 1;
                 continue;
             }
             if (line.StartsWith("--", StringComparison.Ordinal))
@@ -52,9 +57,17 @@ public static partial class ModTextLines
             if (Implicits().Match(line) is { Success: true } count)
             {
                 implicits = int.TryParse(count.Groups[1].Value, out int n) ? n : 0;
+                head = false;
                 continue;
             }
-            if (properties || Property().IsMatch(line) || Word().IsMatch(line)) continue;
+            if (properties || Property().IsMatch(line) || Word().IsMatch(Untag(line))) continue;
+            if (head && PobSelection.IsMarked(line)) continue;
+            if (!selection.Takes(line))
+            {
+                // The count has the lines of every variant.
+                if (implicits > 0) implicits--;
+                continue;
+            }
             if (Heading().IsMatch(line))
             {
                 heading = line;
@@ -86,8 +99,9 @@ public static partial class ModTextLines
         return lines;
     }
 
-    /// <summary>What a line is marked as: implicit, enchant, scourge, or empty.</summary>
-    public static string TagOf(string line) => Has(line, Enchant) ? Enchant : Has(line, Scourge) ? Scourge : Has(line, Implicit) ? Implicit : "";
+    /// <summary>What a line is marked as: implicit, enchant, scourge, crucible, or empty.</summary>
+    public static string TagOf(string line) => Has(line, Enchant) ? Enchant : Has(line, Scourge) ? Scourge
+        : Has(line, Crucible) ? Crucible : Has(line, Implicit) ? Implicit : "";
 
     public static bool IsFractured(string line) => Has(line, Fractured);
 
@@ -102,7 +116,7 @@ public static partial class ModTextLines
     private static bool Has(string line, string mark) =>
         line.Contains($"{{{mark}}}", StringComparison.OrdinalIgnoreCase) || line.Contains($"({mark})", StringComparison.OrdinalIgnoreCase);
 
-    [GeneratedRegex(@"\{[^}]*\}|\((implicit|enchant|scourge|crafted|fractured|augmented|mutated)\)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\{[^}]*\}|\((implicit|enchant|scourge|crucible|crafted|fractured|augmented|mutated)\)", RegexOptions.IgnoreCase)]
     private static partial Regex Marks();
 
     [GeneratedRegex(@"^Rarity:\s*(\w+)", RegexOptions.IgnoreCase)]
@@ -134,9 +148,9 @@ public static partial class ModTextLines
     [GeneratedRegex(@"\{range:[0-9.]+\}")]
     private static partial Regex Range();
 
-    [GeneratedRegex(@"^(Item Class|Item Level|Quality( \(.*\))?|Sockets|LevelReq|Prefix|Suffix|Crafted|Unique ID|Variant|Selected .*Variant|Has .*Variant.*|League|Source|Radius|Limited to|Requirements|Requires.*|Level|Str|Dex|Int|Armour|Evasion( Rating)?|Energy Shield|Ward|\w+BasePercentile|Chance to Block|Physical Damage|Elemental Damage|Chaos Damage|Critical Strike Chance|Attacks per Second|Weapon Range|Talisman Tier|Catalyst\w*|Cluster Jewel .*|Stack Size|Note|Memory Strands):", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(Item Class|Item Level|Quality( \(.*\))?|Sockets|LevelReq|Prefix|Suffix|Crafted|Unique ID|Variant|Version|Selected (Version|(Alt )?Variant.*)|Has .*Variant.*|Allow Duplicate Variants|Unreleased|Intangibility|League|Source|Radius|Limited to|Requirements|Requires.*|Level|Str|Dex|Int|Armour|Evasion( Rating)?|Energy Shield|Ward|\w+BasePercentile|Chance to Block|Physical Damage|Elemental Damage|Chaos Damage|Critical Strike Chance|Attacks per Second|Weapon Range|Talisman Tier|Catalyst\w*|Cluster Jewel .*|Stack Size|Note|Memory Strands):", RegexOptions.IgnoreCase)]
     private static partial Regex Property();
 
-    [GeneratedRegex(@"^(Corrupted|Mirrored|Split|Unidentified|Scourged|Unmodifiable|Vestigial|Account-bound|Contraband|Map Drop|Foil Unique.*|Cannot be traded or modified|Fractured Item|Synthesised Item|(Shaper|Elder|Crusader|Redeemer|Hunter|Warlord|Searing Exarch|Eater of Worlds) Item)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(Corrupted|Mirrored|Split|Unidentified|Scourged|Unmodifiable|Vestigial|Account-bound|Contraband|Map Drop|Foil Unique.*|Cannot be traded or modified|Fractured Item|Synthesised Item|Requires Class .+|(Shaper|Elder|Crusader|Redeemer|Hunter|Warlord|Searing Exarch|Eater of Worlds) Item)$", RegexOptions.IgnoreCase)]
     private static partial Regex Word();
 }

@@ -48,11 +48,58 @@ public sealed class ItemCreatorLayoutTests
         {
             ItemCardFlow flow = ItemCardFlow.For(rows, props: true, free);
             Assert.True(flow.CustomTop >= ItemCardFlow.Top + flow.Height, $"{rows} rows");
+            Assert.True(flow.CustomTop >= ItemCardFlow.Top + ItemCardFlow.ArtHeight, $"{rows} rows: over the art");
             Assert.True(flow.CustomTop + ItemCardFlow.CustomHeight(free) <= ItemCardFlow.PropertiesTop(free), $"{rows} rows");
             Assert.True(flow.ListTop + flow.ListHeight <= ItemCardFlow.Top + flow.Height);
             Assert.Equal(0f, flow.ListHeight % ItemCardFlow.Row);
             Assert.Equal(rows > ItemCardFlow.MostRows(free), flow.Scrolls);
         }
+    }
+
+    /// <summary>In the Crucible view the card has the panel down to Reset: room for six affixes, an implicit, five
+    /// Crucible modifiers of two lines each and the rules between them.</summary>
+    [Fact]
+    public void Whole_card_has_room_for_a_full_item_and_stays_over_reset()
+    {
+        foreach (bool free in new[] { false, true })
+        {
+            Assert.True(ItemCardFlow.MostRows(free, whole: true) >= 1 + 1 + 6 + 10 + 2, $"{ItemCardFlow.MostRows(free, whole: true)} rows");
+            ItemCardFlow flow = ItemCardFlow.For(60, props: true, free, whole: true);
+            Assert.True(flow.Scrolls);
+            Assert.True(ItemCardFlow.Top + flow.Height <= ItemCardFlow.WholeBottom);
+        }
+        foreach (WindowLayout at in new[] { WindowLayout.Wide, WindowLayout.Compact })
+        {
+            Assert.Equal(at.PreviewPanel - 24f, ItemCardFlow.Left(at, whole: true) + ItemCardFlow.Width(at, whole: true));
+            Assert.Equal(at.PreviewPanel - 24f, ItemCardFlow.Left(at) + ItemCardFlow.Width(at, whole: false));
+        }
+    }
+
+    // ---- an item the server refuses ----
+
+    static DraftMod Named(string id, string role, int slot, string line) =>
+        new(new FbModInfo(id, "", 1, 1, [], [], [], [line], "", 0), role, slot, []);
+
+    [Fact]
+    public void Refused_item_still_lists_every_modifier()
+    {
+        DraftMod[] mods =
+        [
+            Named("C3", FoulbornRole.Crucible, 3, "third"), Named("A", FoulbornRole.Affix, -1, "affix"),
+            Named("I", FoulbornRole.OwnImplicit, 0, "implicit"), Named("C0", FoulbornRole.Crucible, 0, "first"),
+        ];
+        string[][] parts = [.. RefusedItem.Parts(mods).Select(p => p.Select(l => $"{l.Mod}:{l.Text}:{l.Kind}").ToArray())];
+        Assert.Equal([["2:implicit:implicit"], ["1:affix:explicit"], ["3:first:crucible", "0:third:crucible"]], parts);
+        Assert.Empty(RefusedItem.Parts([]));
+    }
+
+    [Fact]
+    public void Reason_names_a_modifier_by_its_words()
+    {
+        DraftMod[] mods = [Named("Speed1", FoulbornRole.Crucible, 0, "6% reduced"), Named("Speed12", FoulbornRole.Crucible, 1, "$0 more")];
+        Assert.Equal("\"$0 more\" is not one this item can have.", RefusedItem.Worded("Speed12 is not one this item can have.", mods));
+        Assert.Equal("2 problems: \"6% reduced\" is not.", RefusedItem.Worded("2 problems: Speed1 is not.", mods));
+        Assert.Equal("Speed123 is not.", RefusedItem.Worded("Speed123 is not.", mods));
     }
 
     [Fact]

@@ -63,14 +63,92 @@ public sealed partial class CommandCatalogTests
     [Theory]
     [InlineData("atlas_reset", true)]
     [InlineData("atlas_unlock", false)]
-    [InlineData("voidstones", false)]
-    [InlineData("atlas_all", false)]
     public void Atlas_module_commands_are_character_commands(string name, bool destructive)
     {
         CommandEntry entry = CommandCatalog.Describe(new CommandInfo(name, "/" + name, []));
         Assert.Equal(CommandCatalog.Character, entry.Category);
         Assert.Empty(entry.Params);
         Assert.Equal(destructive, entry.Destructive);
+    }
+
+    [Fact]
+    public void Auto_doors_toggles_by_default()
+    {
+        CommandEntry entry = CommandCatalog.Describe(new CommandInfo("auto_doors", "/auto_doors [on | off]", []));
+        Assert.Equal("Auto Open Doors", entry.Title);
+        Assert.True(Assert.Single(entry.Params).Optional);
+    }
+
+    [Fact]
+    public void Shroud_walker_is_a_custom_toggle()
+    {
+        CommandEntry entry = CommandCatalog.Describe(new CommandInfo("shroud_walker", "/shroud_walker [on | off]", []));
+        Assert.Equal("Headhunter Shroud Walker", entry.Title);
+        Assert.Equal(CommandCatalog.Custom, entry.Category);
+        Assert.True(Assert.Single(entry.Params).Optional);
+    }
+
+    [Theory]
+    [InlineData("waypoints_reset", "Reset Waypoints to Act", 1)]
+    [InlineData("quests_reset", "Reset Quests to Act", 0)]
+    public void Campaign_resets_take_an_act_and_ask_first(string name, string title, int min)
+    {
+        CommandEntry entry = CommandCatalog.Describe(new CommandInfo(name, "/" + name + " <act>", []));
+        Assert.Equal(title, entry.Title);
+        Assert.Equal(CommandCatalog.Custom, entry.Category);
+        Assert.True(entry.Destructive);
+        ParamSpec act = Assert.Single(entry.Params);
+        Assert.False(act.Optional);
+        Assert.Equal(min, act.Min);
+        Assert.Equal(10, act.Max);
+    }
+
+    [Fact]
+    public void Wombgifts_take_a_kind_a_count_and_an_optional_level()
+    {
+        var entry = CommandCatalog.Describe(new CommandInfo(AllTheCommandsProtocol.WombgiftsCommand, "/wombgifts", []));
+        Assert.Equal("Give Wombgifts", entry.Title);
+        Assert.Equal(CommandCatalog.Custom, entry.Category);
+        Assert.Equal(3, entry.Params.Count);
+        Assert.Equal(["all", "provisioning", "lavish", "ancient", "mysterious"], entry.Params[0].Choices.Select(o => o.Token));
+        Assert.False(entry.Params[0].Optional);
+        Assert.False(entry.Params[1].Optional);
+        Assert.True(entry.Params[2].Optional);
+        var hiveblood = CommandCatalog.Describe(new CommandInfo(AllTheCommandsProtocol.HivebloodCommand, "/hiveblood", []));
+        Assert.Equal("Give Hiveblood", hiveblood.Title);
+        Assert.True(Assert.Single(hiveblood.Params).Optional);
+    }
+
+    [Fact]
+    public void Recipe_unlock_takes_an_optional_scope()
+    {
+        CommandEntry entry = CommandCatalog.Describe(new CommandInfo("recipes_unlock", "/recipes_unlock [campaign | all]", []));
+        Assert.Equal("Unlock Crafting Recipes", entry.Title);
+        Assert.Equal(CommandCatalog.Custom, entry.Category);
+        Assert.False(entry.Destructive);
+        ParamSpec scope = Assert.Single(entry.Params);
+        Assert.True(scope.Optional);
+        Assert.Equal(["", "all"], scope.Choices.Select(o => o.Token));
+    }
+
+    [Fact]
+    public void Custom_commands_have_their_own_section_listed_first()
+    {
+        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.WaypointsResetCommand, AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand, AllTheCommandsProtocol.WombgiftsCommand, AllTheCommandsProtocol.HivebloodCommand, "alllabs"];
+        Assert.Equal(own.Order(), CommandCatalog.DescribedNames
+            .Where(n => CommandCatalog.Describe(new CommandInfo(n, "/" + n, [])).Category == CommandCatalog.Custom).Order());
+        Assert.Equal("Custom commands", CommandCatalog.CategoryOrder[0]);
+    }
+
+    /// <summary>tools/gen_ui.py sizes the category list by hand: a new category needs a row more there.</summary>
+    [Theory]
+    [InlineData("GmCommandsTab.ui")]
+    [InlineData("GmCommandsTabCompact.ui")]
+    public void The_category_list_has_room_for_every_category(string file)
+    {
+        string path = Path.Combine(FindUp("client")!, "Metadata", "UI", "Mods", "all-the-commands", file);
+        var size = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(path), @"id = category_popup_host;\s+location = [^;]+;\s+size = \d+, (\d+);");
+        Assert.Equal((CommandCatalog.CategoryOrder.Count + 1) * (int)Theme.RowHeight, int.Parse(size.Groups[1].Value)); // and "All categories"
     }
 
     [Fact]
@@ -144,11 +222,14 @@ public sealed partial class CommandCatalogTests
     ];
 
     /// <summary>The described commands other mods register (State Control, Expanded Currencies, LE.trade bridge, PoB,
-    /// Vaalforged Scarabs, Zoom) and this mod itself; their sources are not checked out next to this repository.</summary>
+    /// Vaalforged Scarabs, Zoom, All Labyrinths) and this mod itself; their sources are not checked out next to this repository.</summary>
     private static readonly string[] ModCommands =
     [
         "save_character", "save_stash", "load_saves", "clear_stash", "fill_stash", "add_tab", "remove_tab", "make_characters",
-        "ec", "letrade", "pob", "vfscarabs", "zoom", AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.AtlasAllCommand,
+        "alllabs", "ec", "letrade", "pob", "vfscarabs", "zoom", AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.AtlasAllCommand,
+        AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.WaypointsResetCommand,
+        AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand, AllTheCommandsProtocol.WombgiftsCommand,
+        AllTheCommandsProtocol.HivebloodCommand,
     ];
 
     /// <summary>Every hand-described name is a command something really registers: gm-commands (checked against a

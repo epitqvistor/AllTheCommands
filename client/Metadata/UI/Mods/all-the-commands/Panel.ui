@@ -54,6 +54,106 @@ begin Frame
 				text = "LocalExile Extension  -  powered by LECE";
 			end
 
+			begin Label
+				id = lists_caption;
+				location = 1982, 10;
+				size = 88, 40;
+				auto_size = false;
+				text_align = MiddleRight;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 224, 207, 198 );
+				text = "Lists";
+			end
+
+			begin Frame
+				id = lists_switch;
+				location = 2082, 10;
+				size = 220, 40;
+				background_colour = argb( 255, 7, 5, 5 );
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+				border_position = inside;
+
+				begin BasicButton
+					id = lists_switch_0_button;
+					location = 0, 0;
+					size = 110, 40;
+					mouse_enabled = true;
+					background_colour = argb( 0, 0, 0, 0 );
+
+					begin Frame
+						id = lists_switch_0_edge;
+						location = 0, 0;
+						size = 110, 40;
+						mouse_enabled = false;
+						border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+						border_position = inside;
+					end
+
+					begin Frame
+						id = lists_switch_0_highlight;
+						location = 0, 0;
+						size = 110, 40;
+						visible = false;
+						background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+						mouse_enabled = false;
+						border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+						border_position = inside;
+					end
+
+					begin Label
+						id = lists_switch_0_label;
+						location = 0, 0;
+						size = 110, 40;
+						auto_size = false;
+						text_align = MiddleCentre;
+						font = Fonts.SmallNormal;
+						foreground_colour = rgb( 224, 207, 198 );
+						mouse_enabled = false;
+						text = "Pages";
+					end
+				end
+
+				begin BasicButton
+					id = lists_switch_1_button;
+					location = 110, 0;
+					size = 110, 40;
+					mouse_enabled = true;
+					background_colour = argb( 0, 0, 0, 0 );
+
+					begin Frame
+						id = lists_switch_1_edge;
+						location = 0, 0;
+						size = 110, 40;
+						mouse_enabled = false;
+						border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineStrongCorner";
+						border_position = inside;
+					end
+
+					begin Frame
+						id = lists_switch_1_highlight;
+						location = 0, 0;
+						size = 110, 40;
+						visible = false;
+						background = "Art/2DArt/UIImages/Mods/all-the-commands/PrimaryNormal", stretch;
+						mouse_enabled = false;
+						border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineBrightCorner";
+						border_position = inside;
+					end
+
+					begin Label
+						id = lists_switch_1_label;
+						location = 0, 0;
+						size = 110, 40;
+						auto_size = false;
+						text_align = MiddleCentre;
+						font = Fonts.SmallNormal;
+						foreground_colour = rgb( 224, 207, 198 );
+						mouse_enabled = false;
+						text = "Scroll";
+					end
+				end
+			end
+
 			begin Button
 				id = close_button;
 				location = 2322, 10;

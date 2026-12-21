@@ -5,7 +5,7 @@ using LocalExile.Client.Sdk.Engine;
 namespace DualMod.AllTheCommands.Client.Ui;
 
 /// <summary>
-/// Reads and writes a native text box's text around a LECE fault on 3.29.3d: LECE only touches a text box whose vtable
+/// Reads and writes a native text box's text around a fault of LECE before 1.8.0 on 3.29.3d: it only touches a text box whose vtable
 /// is <c>ui.vtable_textbox</c> (RVA 0x30321A0), but a TextBox loaded from a .ui file is a derived class (vtable 0x20
 /// further on), so <see cref="ITextBox.Text"/> reads and writes do nothing and <see cref="ITextBox.TextChanged"/> never
 /// fires. Reading takes the content string (offset 0x338) directly, every access checked with VirtualQuery; callers poll

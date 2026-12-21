@@ -37,6 +37,8 @@ public sealed class AllTheCommandsClientMod : IClientMod
     // The focus was last put in a text box of the window, so a focused box can be the window's (not the chat or a stash search).
     private volatile bool _clickedInWindow;
     private IDisposable? _keys;
+    // Whether the game got the window's images at startup: without them loading the window would take the HUD down.
+    private WindowArt.State _art;
 
     private IEnumerable<Func<MainWindow, ITabPage>> TabFactories(IClientContext context, CommandClient client, FoulbornClient foulborn) =>
     [
@@ -57,6 +59,10 @@ public sealed class AllTheCommandsClientMod : IClientMod
         context.TrackDisposable(_client);
         _foulborn = new FoulbornClient(context, _replies);
         context.TrackDisposable(_foulborn);
+
+        _art = WindowArt.Check(context);
+        if (_art != WindowArt.State.Ready)
+            context.Logger.Error($"{WindowArt.Help(_art)} The window stays shut.");
 
         // A row in the game's HUD menu (Options, Social, ...); the HUD shows it from the next character-select round trip.
         // HUD menu entries came in LECE 1.6.11, which mod.json requires.
@@ -169,6 +175,14 @@ public sealed class AllTheCommandsClientMod : IClientMod
             return;
         }
 
+        if (_art != WindowArt.State.Ready)
+        {
+            context.Logger.Info($"Not opening the window: {_art}.");
+            context.Game.Toasts.Show("All The Commands", WindowArt.Toast(_art), ToastSeverity.Error, TimeSpan.FromSeconds(12));
+            context.Game.Chat.AddLocalMessage(WindowArt.Help(_art));
+            return;
+        }
+
         try
         {
             OpenMainWindow(context, host, client, foulborn);
@@ -216,6 +230,7 @@ public sealed class AllTheCommandsClientMod : IClientMod
         if (_unloading || !e.IsDown) return;
         if (e.VirtualKey == 0x0D) // VK_RETURN
         {
+            EnterKey.Down(e.IsRepeat);
             // The closed window's box can't take it: it opens or submits the chat.
             _focusLeftByWindow = false;
             // A box the window's click focused takes it (search, run a command) and may keep the focus; else it's the chat.

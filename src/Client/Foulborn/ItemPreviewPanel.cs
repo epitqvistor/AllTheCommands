@@ -9,13 +9,16 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 /// <summary>
 /// The right column. The card beside the item's art is drawn as the game's tooltip. The preview is never drawn from the window's own state: it is the item the server built from the
 /// spec with the game's own code (a build that is not given), worded from the game's stat descriptions, so it shows
-/// what Generate will give. While the server refuses the spec, its reasons show instead. Below it: item level, quality,
+/// what Generate will give. While the server refuses the spec, its reasons show, and under them the modifiers chosen. Below it: item level, quality,
 /// rarity (bases), corruption, and Generate.
 /// </summary>
 public sealed class ItemPreviewPanel : IDisposable
 {
     /// <summary>gen_ui.py: preview_list_host, inside the card's border.</summary>
-    private static float ListWidth => WindowLayout.Current.CardWidth - 8f;
+    private float ListWidth => CardWidth - 8f;
+    private float CardWidth => ItemCardFlow.Width(WindowLayout.Current, _whole);
+    /// <summary>The card has the panel to itself (<see cref="ItemCardFlow.For"/>).</summary>
+    private bool _whole;
     private static readonly string[] Rarities = ["Rare", "Magic", "Normal"];
     // Free mode also makes a base unique; the rules refuse that, so "Unique" is offered only there.
     private static readonly string[] FreeRarities = [.. Rarities, "Unique"];
@@ -33,7 +36,8 @@ public sealed class ItemPreviewPanel : IDisposable
     private readonly List<IDisposable> _tooltips = [];
     /// <summary>"Item Level:", "86", "Quality:", "+20%".</summary>
     private readonly ILabel?[] _props = new ILabel?[4];
-    private readonly IUiControl? _card, _propsRule, _listHost, _customGroup, _propsGroup;
+    private readonly IUiControl? _card, _header, _artWell, _propsRule, _listHost, _customGroup, _propsGroup;
+    private string _nameText = "", _baseText = "", _headerColour = Theme.TextMuted;
     private bool _hasProps;
     private const string CustomHint = "Type a modifier, e.g. +90 to maximum Life";
     private const string CustomOff = "Turn Free on to type and change modifiers";
@@ -51,6 +55,8 @@ public sealed class ItemPreviewPanel : IDisposable
     /// <summary>The box holds a modifier of the item, to change it; <c>_editSeen</c> once its text has shown there.</summary>
     private bool _editing, _editSeen;
     private FbItemPreview? _preview;
+    /// <summary>The modifiers shown under the server's reasons, while it refuses the item.</summary>
+    private IReadOnlyList<DraftMod> _refused = [];
 
     /// <summary>The player typed a modifier (Add or Enter).</summary>
     public event Action<string>? CustomTyped;
@@ -69,6 +75,8 @@ public sealed class ItemPreviewPanel : IDisposable
     public event Action? ExportClicked;
     public event Action? HeldClicked;
     public event Action? FoulbornToggled;
+    /// <summary>The player changed the sockets in the socket popup: the layout, "" for the base's own.</summary>
+    public event Action<string>? SocketsChanged;
     /// <summary>The player applied an item level and quality (already parsed).</summary>
     public event Action<int, int>? PropertiesApplied;
     public event Action<string>? RarityChanged;
@@ -77,6 +85,7 @@ public sealed class ItemPreviewPanel : IDisposable
     private static float ArtBoxWidth => ItemCardFlow.ArtWidth(WindowLayout.Current) - 8f;
     private const float ArtBoxHeight = ItemCardFlow.ArtHeight - 8f;
     private readonly ItemArtView _art;
+    private readonly SocketPicker _sockets;
 
     public ItemPreviewPanel(IClientContext context, IUiWindow layout, DropPopup popup)
     {
@@ -86,6 +95,8 @@ public sealed class ItemPreviewPanel : IDisposable
         _base = layout.Find<ILabel>("preview_base");
         for (int i = 0; i < _props.Length; i++) _props[i] = layout.Find<ILabel>($"preview_prop_{i}");
         _card = layout.Find<IUiControl>("preview_card");
+        _header = layout.Find<IUiControl>("preview_header");
+        _artWell = layout.Find<IUiControl>("preview_art_well");
         _propsRule = layout.Find<IUiControl>("preview_props_rule");
         _listHost = layout.Require<IUiControl>("preview_list_host");
         _customGroup = layout.Find<IUiControl>("custom_group");
@@ -129,7 +140,7 @@ public sealed class ItemPreviewPanel : IDisposable
         On("apply_props_button", ApplyProperties);
 
         // The whole item as one native tooltip, in the game's unique/rare frame, over the name plate.
-        if (layout.Find<IUiControl>("preview_header") is { } header)
+        if (_header is { } header)
             _tooltips.Add(PanelTooltip.Attach(header, () => _preview is null ? null : WholeTooltip(_preview)));
 
         _customBox = layout.Require<ITextBox>("custom_box");
@@ -143,8 +154,11 @@ public sealed class ItemPreviewPanel : IDisposable
                 return;
             }
             int row = i - _notes.Count;
-            if (_preview is { } shown && row >= 0 && row < _body.Count && _body[row].Mod is >= 0 and var mod)
+            if (row < 0 || row >= _body.Count || _body[row].Mod is not (>= 0 and var mod)) return;
+            if (_preview is { } shown)
                 ModClicked?.Invoke(mod, string.Join(" / ", shown.Implicits.Concat(shown.Explicits).Where(l => l.Mod == mod).Select(l => l.Text)));
+            else if (mod < _refused.Count)
+                ModClicked?.Invoke(mod, ModText.Of(_refused[mod]));
         };
         _customCaption = layout.Find<ILabel>("custom_caption");
         foreach (string id in new[] { "custom_box", "custom_box_edge", "custom_add_button", "custom_paste_button" })
@@ -152,10 +166,50 @@ public sealed class ItemPreviewPanel : IDisposable
         _customAddCaption = UiBits.CaptionOf(layout, "custom_add_button");
         _customBox.MaxLength = ModTextLines.MaxLength;
         void Typed() => CustomTyped?.Invoke(TextBoxText.Read(_customBox).Trim());
-        _customBox.Submitted += _ => Typed();
+        _customBox.Submitted += _ => { if (EnterKey.Submits) Typed(); };
         On("custom_add_button", Typed);
         On("custom_paste_button", () => CustomPasteClicked?.Invoke());
+        _sockets = new SocketPicker(layout);
+        _sockets.Changed += layoutText => SocketsChanged?.Invoke(layoutText);
         Clear("Choose a unique or a base to begin.");
+    }
+
+    /// <summary>Gives the card the panel down to Reset (the Crucible view), or puts the art, the typed modifiers and the
+    /// item's properties back.</summary>
+    public void ShowWhole(bool whole)
+    {
+        if (whole == _whole) return;
+        _whole = whole;
+        _art.Hidden = whole;
+        foreach (IUiControl? control in new[] { _artWell, _customGroup, _propsGroup })
+            if (control is not null) control.Visible = !whole;
+        ShowFlags();
+        ShowHeader(_nameText, _baseText, _headerColour);
+        ShowProps(_preview);
+        Render();
+    }
+
+    /// <summary>Vestigial and Foulborn by hand exist only in free mode.</summary>
+    private void ShowFlags()
+    {
+        if (_vestigialButton is not null) _vestigialButton.Visible = _free && !_whole;
+        if (_foulbornButton is not null) _foulbornButton.Visible = _free && !_whole;
+        _sockets.SetVisible(_free && !_whole);
+    }
+
+    /// <summary>The name plate, as wide as the card.</summary>
+    private void ShowHeader(string name, string baseName, string colour)
+    {
+        (_nameText, _baseText, _headerColour) = (name, baseName, colour);
+        WindowLayout at = WindowLayout.Current;
+        if (_header is not null)
+            UiPlace.At(_header, ItemCardFlow.Left(at, _whole), ItemCardFlow.Top, CardWidth, ItemCardFlow.Header, at.PreviewPanel, WindowLayout.PanelHeight);
+        // gen_ui.py: preview_name and preview_base.
+        float width = CardWidth - 16f;
+        if (_name is not null) UiPlace.At(_name, 8f, 6f, width, 42f, CardWidth, ItemCardFlow.Header);
+        if (_base is not null) UiPlace.At(_base, 8f, 46f, width, 32f, CardWidth, ItemCardFlow.Header);
+        UiBits.Set(_name, name, width, TextFit.Normal * 1.3f, colour, tip: false);
+        UiBits.Set(_base, baseName, width, TextFit.Normal, colour, tip: false);
     }
 
     /// <summary>Shows the draft's level, quality, rarity and corruption in their controls.</summary>
@@ -165,6 +219,7 @@ public sealed class ItemPreviewPanel : IDisposable
         string? art = draft.HasItem ? draft.Unique?.ArtPath ?? draft.Base?.ArtPath : null;
         _art.Show(art, draft.Base?.Width ?? 1, draft.Base?.Height ?? 1);
         _quality.Write(draft.Quality.ToString(CultureInfo.InvariantCulture));
+        _sockets.Show(draft.Sockets);
         if (_rarityHost is not null) _rarityHost.Visible = draft.Mode == FoulbornMode.Base;
         string[] rarities = draft.Free ? FreeRarities : Rarities;
         if (_uniqueOffered != draft.Free)
@@ -178,7 +233,6 @@ public sealed class ItemPreviewPanel : IDisposable
         if (rarity >= 0 && _rarity.SelectedIndex != rarity) _rarity.SelectedIndex = rarity;
         if (_volatileButton is not null) _volatileButton.Visible = draft.Mode == FoulbornMode.Unique;
         if (_corruptCaption is not null) _corruptCaption.Text = draft.Corrupted ? "Corrupted: yes" : "Corrupted: no";
-        // Vestigial and Foulborn by hand exist only in free mode.
         _free = draft.Free;
         if (_customShown != draft.Free)
         {
@@ -190,8 +244,7 @@ public sealed class ItemPreviewPanel : IDisposable
                     WindowLayout.Current.PreviewPanel, WindowLayout.PanelHeight);
             Render();
         }
-        if (_vestigialButton is not null) _vestigialButton.Visible = draft.Free;
-        if (_foulbornButton is not null) _foulbornButton.Visible = draft.Free;
+        ShowFlags();
         if (_vestigialCaption is not null)
         {
             _vestigialCaption.Text = draft.Vestigial ? "Vestigial: yes" : "Vestigial: no";
@@ -220,7 +273,7 @@ public sealed class ItemPreviewPanel : IDisposable
             foreach (string part in Wrap($"{p.Line}: {p.Problem}", narrow: true))
                 _notes.Add((new ListRow(part, Theme.Error, Selectable: false), null));
             foreach (string s in p.Suggestions)
-                _notes.Add((new ListRow(TextFit.FitLine("> " + s, _list.CardTextWidth(scrolls: true), TextFit.Normal), Theme.Gold, Header: true,
+                _notes.Add((new ListRow(TextFit.FitLine("> " + s, _list.CardTextWidth(scrolls: true), ItemCardFlow.CharWidth), Theme.Gold, Header: true,
                     Tooltip: () => TooltipContent.FromLines("Click to put it in the box", [new TooltipLine(s, Theme.Text)])), s));
         }
         if (_notes.Count > 0) _notes.Add((Divider, null));
@@ -272,26 +325,29 @@ public sealed class ItemPreviewPanel : IDisposable
     private void Render()
     {
         WindowLayout at = WindowLayout.Current;
+        // The lines are wrapped to the list's width.
+        _list.SetSize(ListWidth, ItemCardFlow.Row);
         // Whether the card scrolls is known only with every line wrapped: wrapped again beside the scrollbar if it does.
         _body = _bodyOf(false);
-        if (ItemCardFlow.For(_notes.Count + _body.Count, _hasProps, _free).Scrolls) _body = _bodyOf(true);
-        ItemCardFlow flow = ItemCardFlow.For(_notes.Count + _body.Count, _hasProps, _free);
-        float left = ItemCardFlow.Left(at);
+        if (ItemCardFlow.For(_notes.Count + _body.Count, _hasProps, _free, _whole).Scrolls) _body = _bodyOf(true);
+        ItemCardFlow flow = ItemCardFlow.For(_notes.Count + _body.Count, _hasProps, _free, _whole);
+        float left = ItemCardFlow.Left(at, _whole);
         void Put(IUiControl? control, float x, float y, float width, float height)
         {
             if (control is not null) UiPlace.At(control, x, y, width, height, at.PreviewPanel, WindowLayout.PanelHeight);
         }
-        Put(_card, left, ItemCardFlow.Top, at.CardWidth, flow.Height);
+        Put(_card, left, ItemCardFlow.Top, CardWidth, flow.Height);
+        Put(_propsRule, left + 44f, ItemCardFlow.Top + ItemCardFlow.Header + 38f, CardWidth - 88f, 2f);
         Put(_listHost, left + 4f, flow.ListTop, ListWidth, flow.ListHeight);
         Put(_customGroup, 24f, flow.CustomTop, at.PreviewWidth, ItemCardFlow.CustomHeight(free: true));
         if (_propsRule is not null) _propsRule.Visible = _hasProps;
-        _list.SetHeight(flow.ListHeight);
+        _list.SetSize(ListWidth, flow.ListHeight);
         _list.SetRows([.. _notes.Select(n => n.Row), .. _body.Select(b => b.Row)]);
     }
 
     /// <summary>A text over as many of the card's lines as it needs.</summary>
     private IReadOnlyList<string> Wrap(string text, bool narrow) =>
-        TextFit.WrapLine(text, _list.CardTextWidth(narrow), TextFit.Normal);
+        TextFit.WrapLine(text, _list.CardTextWidth(narrow), ItemCardFlow.CharWidth);
 
     /// <summary>The level and quality line, each number in its own colour, centred under the name.</summary>
     private void ShowProps(FbItemPreview? preview)
@@ -302,7 +358,7 @@ public sealed class ItemPreviewPanel : IDisposable
         float[] gaps = [8f, 24f, 8f, 0f];
         float[] widths = [.. texts.Select(t => TextFit.LineWidth(t, "SmallNormal") + 6f)];
         WindowLayout at = WindowLayout.Current;
-        float x = ItemCardFlow.Left(at) + (at.CardWidth - widths.Sum() - gaps.Sum()) / 2f;
+        float x = ItemCardFlow.Left(at, _whole) + (CardWidth - widths.Sum() - gaps.Sum()) / 2f;
         for (int i = 0; i < _props.Length; i++)
         {
             if (_props[i] is not { } label) continue;
@@ -322,17 +378,13 @@ public sealed class ItemPreviewPanel : IDisposable
 
     public void Status(string text, string colour) => UiBits.Set(_status, text, WindowLayout.Current.PreviewWidth, TextFit.Small, colour);
 
-    /// <summary>gen_ui.py: preview_name and preview_base.</summary>
-    private static float HeaderWidth => WindowLayout.Current.CardWidth - 16f;
-
     /// <summary>The item exactly as the server built it.</summary>
     public void Show(FbItemPreview preview)
     {
         _preview = preview;
         string rarityColour = FoulbornColours.ForRarity(preview.Rarity);
         // Without "Foulborn": the card says that at its end, as the game does.
-        UiBits.Set(_name, preview.Name, HeaderWidth, TextFit.Normal * 1.3f, rarityColour, tip: false);
-        UiBits.Set(_base, preview.BaseName, HeaderWidth, TextFit.Normal, rarityColour, tip: false);
+        ShowHeader(preview.Name, preview.BaseName, rarityColour);
         ShowProps(preview);
         var flags = new List<string>();
         if (preview.Foulborn) flags.Add("Foulborn");
@@ -358,9 +410,11 @@ public sealed class ItemPreviewPanel : IDisposable
             rows.AddRange(lines);
         }
         Part(preview.Implicits.SelectMany(line => Rows(line, narrow).Select(r => (r, line.Mod))));
-        Part(preview.Explicits.SelectMany(line => Rows(line, narrow).Select(r => (r, line.Mod))));
+        // The Crucible modifiers are a part of their own, as in their view.
+        foreach (bool crucible in new[] { false, true })
+            Part(preview.Explicits.Where(line => line.Kind == "crucible" == crucible).SelectMany(line => Rows(line, narrow).Select(r => (r, line.Mod))));
         if (rows.Count == 0) rows.Add((new ListRow("No modifiers", Theme.TextFaint, Selectable: false), -1));
-        Part(flags.SelectMany(flag => TextFit.WrapLine(flag, _list.CardTextWidth(narrow), TextFit.NormalCaps)
+        Part(flags.SelectMany(flag => TextFit.WrapLine(flag, _list.CardTextWidth(narrow), TextFit.SmallCaps)
             .Select(text => (new ListRow(text, FlagColour(flag), Selectable: false, Caps: true), -1))));
         return rows;
     }
@@ -373,22 +427,38 @@ public sealed class ItemPreviewPanel : IDisposable
         _ => Theme.TextMuted,
     };
 
-    /// <summary>Why the server will not build the spec, one reason per row.</summary>
-    public void ShowErrors(IReadOnlyList<string> errors)
+    /// <summary>Why the server will not build the spec, and under that the modifiers it was asked for, so the item can
+    /// still be read and changed here.</summary>
+    /// <param name="mods">The spec's modifiers, in its order.</param>
+    public void ShowErrors(IReadOnlyList<string> errors, IReadOnlyList<DraftMod> mods)
     {
         _preview = null;
+        _refused = [.. mods];
         ShowProps(null);
         // Each reason wrapped over as many rows as it needs, so none is cut.
-        SetBody(narrow => (ListRow[])[new ListRow("Not allowed", Theme.Error, Selectable: false, Caps: true), Divider,
-            .. errors.SelectMany(e => Wrap(e, narrow).Select(part => new ListRow(part, Theme.Error, Selectable: false,
-                Tooltip: () => TooltipContent.FromLines("Not allowed", [new TooltipLine(e, Theme.Text)]))))]);
+        SetBody(narrow =>
+        {
+            var rows = new List<(ListRow Row, int Mod)>
+            {
+                (new ListRow("Not allowed", Theme.Error, Selectable: false, Caps: true), -1),
+                (Divider, -1),
+            };
+            rows.AddRange(errors.SelectMany(e => Wrap(e, narrow).Select(part => (new ListRow(part, Theme.Error, Selectable: false,
+                Tooltip: () => TooltipContent.FromLines("Not allowed", [new TooltipLine(e, Theme.Text)])), -1))));
+            foreach (IReadOnlyList<FbPreviewLine> part in RefusedItem.Parts(_refused))
+            {
+                rows.Add((Divider, -1));
+                rows.AddRange(part.SelectMany(line => Rows(line, narrow).Select(r => (r, line.Mod))));
+            }
+            return rows;
+        });
     }
 
     public void Clear(string message)
     {
         _preview = null;
-        UiBits.Set(_name, "No item yet", HeaderWidth, TextFit.Normal * 1.3f, Theme.TextMuted, tip: false);
-        UiBits.Set(_base, "", HeaderWidth, TextFit.Normal, tip: false);
+        _refused = [];
+        ShowHeader("No item yet", "", Theme.TextMuted);
         ShowProps(null);
         SetBody(narrow => Wrap(message, narrow).Select(part => new ListRow(part, Theme.TextFaint, Selectable: false)));
     }
@@ -428,9 +498,12 @@ public sealed class ItemPreviewPanel : IDisposable
 
     /// <summary>One modifier line of the item, wrapped over as many rows as it needs (the preview cuts nothing).</summary>
     private IEnumerable<ListRow> Rows(FbPreviewLine line, bool narrow) =>
-        Wrap(line.Text, narrow).Select(part => new ListRow(part, FoulbornColours.ForKind(line.Kind), Selectable: _free && line.Mod >= 0, Header: true,
+        Wrap(line.Text, narrow).Select(part => new ListRow(part, FoulbornColours.ForKind(line.Kind), Selectable: Clickable(line), Header: true,
             Tooltip: () => TooltipContent.FromLines(KindName(line.Kind), [new TooltipLine(line.Text, FoulbornColours.ForKind(line.Kind)),
-                .. _free && line.Mod >= 0 ? new[] { new TooltipLine("Click to change it", Theme.TextMuted) } : []])));
+                .. Clickable(line) ? new[] { new TooltipLine(line.Kind == "crucible" ? "Click to open its Crucible slot" : "Click to change it", Theme.TextMuted) } : []])));
+
+    /// <summary>Free mode changes any modifier as text; a Crucible one opens its slot in either mode.</summary>
+    private bool Clickable(FbPreviewLine line) => line.Mod >= 0 && (_free || line.Kind == "crucible");
 
     private static string KindName(string kind) => kind switch
     {
@@ -444,6 +517,7 @@ public sealed class ItemPreviewPanel : IDisposable
         "implicit" => "Implicit modifier",
         "enchant" => "Enchantment",
         "scourge" => "Scourge modifier",
+        "crucible" => "Crucible modifier",
         _ => "Modifier",
     };
 
@@ -475,8 +549,13 @@ public sealed class ItemPreviewPanel : IDisposable
         return new TooltipContent(Title(p), sections, FoulbornColours.ForRarity(p.Rarity), rarity);
     }
 
+    /// <summary>Closes the socket popup (a new item).</summary>
+    public void CloseSockets() => _sockets.Close();
+
     public void Dispose()
     {
+        _sockets.Dispose();
+        SocketsChanged = null;
         foreach (IDisposable tooltip in _tooltips) tooltip.Dispose();
         _tooltips.Clear();
         _art.Dispose();

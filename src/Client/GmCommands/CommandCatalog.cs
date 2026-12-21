@@ -12,6 +12,8 @@ namespace DualMod.AllTheCommands.Client.GmCommands;
 /// </summary>
 public static class CommandCatalog
 {
+    /// <summary>The commands this mod itself adds, and the alllabs script's; a new one goes here.</summary>
+    public const string Custom = "Custom commands";
     public const string Character = "Character";
     public const string Items = "Items";
 
@@ -34,7 +36,7 @@ public static class CommandCatalog
 
     /// <summary>Category display order.</summary>
     public static readonly IReadOnlyList<string> CategoryOrder =
-        [Character, Items, Jewels, Monsters, Travel, Stats, TestHits, Quests, Objects, Stash, Panels, PlayerInfo, Trials, Diagnostics, Server, Other];
+        [Custom, Character, Items, Jewels, Monsters, Travel, Stats, TestHits, Quests, Objects, Stash, Panels, PlayerInfo, Trials, Diagnostics, Server, Other];
 
     private static readonly ParamSpec[] None = [];
 
@@ -44,6 +46,65 @@ public static class CommandCatalog
 
     private static readonly Dictionary<string, CommandMeta> Meta = new(StringComparer.OrdinalIgnoreCase)
     {
+        // ---- Custom commands ----
+        // This mod's own (AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, ShroudWalkerGatewayCommand.cs,
+        // CampaignResetGatewayCommand.cs, RecipeUnlockGatewayCommand.cs, VoidstonesGatewayCommand.cs on the server).
+        [AllTheCommandsProtocol.AtlasAllCommand] = new(Custom, "Complete All Atlas Points")
+        {
+            Description = "Completes every Atlas map, the Atlas Books of Skill and the Maven Invitations, with all their Atlas passive points, saved.",
+            Params = None,
+        },
+        [AllTheCommandsProtocol.AutoDoorsCommand] = new(Custom, "Auto Open Doors")
+        {
+            Description = "Campaign doors and smashable barriers open as you come near, without a click. Saved for each character.",
+            Params = [ParamSpec.OptionalChoice("State", "Toggle", "on", "off")],
+        },
+        [AllTheCommandsProtocol.ShroudWalkerCommand] = new(Custom, "Headhunter Shroud Walker")
+        {
+            Description = "Off: a Shroud Walker stolen with Headhunter no longer teleports you or leaves smoke. Other stolen modifiers still work. Saved for each character.",
+            Params = [ParamSpec.OptionalChoice("State", "Toggle", "on", "off")],
+        },
+        [AllTheCommandsProtocol.WaypointsResetCommand] = new(Custom, "Reset Waypoints to Act")
+        {
+            Description = "Keeps only the waypoints and visited areas of the acts up to this one, saved. Change area afterwards.",
+            Params = [ParamSpec.Number("Act", min: 1, max: 10)],
+            Destructive = true,
+        },
+        [AllTheCommandsProtocol.QuestsResetCommand] = new(Custom, "Reset Quests to Act")
+        {
+            Description = "Clears the campaign quests of the acts after this one, 0 all of them, saved. Change area afterwards.",
+            Params = [ParamSpec.Number("Act", min: 0, max: 10)],
+            Destructive = true,
+        },
+        [AllTheCommandsProtocol.RecipesUnlockCommand] = new(Custom, "Unlock Crafting Recipes")
+        {
+            Description = "Unlocks the crafting bench recipes found in the campaign; All also the Labyrinth and map ones. Saved for the league.",
+            Params = [ParamSpec.OptionalChoice("Recipes", "Campaign", "all")],
+        },
+        [AllTheCommandsProtocol.WombgiftsCommand] = new(Custom, "Give Wombgifts")
+        {
+            Description = "Puts Wombgifts for the Genesis Tree into the inventory: this many of the kind, or of each kind with All. Item level 83 unless given.",
+            Params = [ParamSpec.RequiredChoice("Kind", "all", "provisioning", "lavish", "ancient", "mysterious"), ParamSpec.Number("Count", min: 1, max: 60),
+                ParamSpec.Number("Item level", optional: true, min: 1, max: 100)],
+        },
+        [AllTheCommandsProtocol.HivebloodCommand] = new(Custom, "Give Hiveblood")
+        {
+            Description = "Adds Hiveblood for the Genesis Tree, saved for the league. Empty fills it to the top.",
+            Params = [ParamSpec.Number("Amount", optional: true, min: 1, max: 100000)],
+        },
+        [AllTheCommandsProtocol.VoidstonesCommand] = new(Custom, "Give Voidstones")
+        {
+            Description = "Puts the Voidstones not yet socketed into the inventory; click one to socket it on the Atlas.",
+            Params = None,
+        },
+
+        // The alllabs script mod's: listed only where it is installed.
+        ["alllabs"] = new(Custom, "Complete All Labyrinths")
+        {
+            Description = "Completes every Trial of Ascendancy and all four Labyrinths, with their 8 ascendancy points. Change area afterwards to refresh everything.",
+            Params = None,
+        },
+
         // ---- Character ----
         ["set_level"] = new(Character, "Set Level")
         {
@@ -127,17 +188,6 @@ public static class CommandCatalog
         ["atlas_unlock"] = new(Character, "Unlock Atlas")
         {
             Description = "Grants the Atlas beacons, invitations and primordial keys.",
-            Params = None,
-        },
-        // This mod's own commands (AtlasAllGatewayCommand.cs, VoidstonesGatewayCommand.cs on the server).
-        [AllTheCommandsProtocol.AtlasAllCommand] = new(Character, "Complete All Atlas Points")
-        {
-            Description = "Completes every Atlas map, the Atlas Books of Skill and the Maven Invitations, with all their Atlas passive points, saved.",
-            Params = None,
-        },
-        [AllTheCommandsProtocol.VoidstonesCommand] = new(Character, "Give Voidstones")
-        {
-            Description = "Puts the Voidstones not yet socketed into the inventory; click one to socket it on the Atlas.",
             Params = None,
         },
         ["god"] = new(Character, "God Mode")

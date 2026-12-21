@@ -39,6 +39,27 @@ public static class AllTheCommandsProtocol
     /// <summary>This mod's own command that earns every Atlas passive point source (maps, Books of Skill, Maven).</summary>
     public const string AtlasAllCommand = "atlas_all";
 
+    /// <summary>This mod's own command that opens doors as the character comes near.</summary>
+    public const string AutoDoorsCommand = "auto_doors";
+
+    /// <summary>This mod's own command that turns off the ambush of Headhunter's stolen Shroud Walker.</summary>
+    public const string ShroudWalkerCommand = "shroud_walker";
+
+    /// <summary>This mod's own command that keeps only the waypoints of the acts up to one.</summary>
+    public const string WaypointsResetCommand = "waypoints_reset";
+
+    /// <summary>This mod's own command that clears the campaign quest flags of the acts after one.</summary>
+    public const string QuestsResetCommand = "quests_reset";
+
+    /// <summary>This mod's own command that unlocks the crafting bench recipes of the campaign (or every one).</summary>
+    public const string RecipesUnlockCommand = "recipes_unlock";
+
+    /// <summary>This mod's own command that gives Breach Wombgifts.</summary>
+    public const string WombgiftsCommand = "wombgifts";
+
+    /// <summary>This mod's own command that adds Hiveblood for the Genesis Tree.</summary>
+    public const string HivebloodCommand = "hiveblood";
+
     /// <summary>Longest argument string the server accepts for one command (room for a pasted item JSON).</summary>
     public const int MaxArgumentsLength = 1024;
 

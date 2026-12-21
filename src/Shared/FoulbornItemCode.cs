@@ -116,11 +116,25 @@ public sealed record FoulbornItemCode(string? Unique, string? BaseId, string Rar
     }
 
     /// <summary>The free-mode spec the code describes (the server builds codes straight from it).</summary>
-    public FbSpec ToSpec() => new(Unique is not null ? FoulbornMode.Unique : FoulbornMode.Base, Unique ?? "", BaseId ?? "",
+    /// <param name="lookup">The game data's modifier of an id: a scourge modifier that is a Crucible one then takes its
+    /// slot (<see cref="CrucibleSlots"/>).</param>
+    public FbSpec ToSpec(Func<string, FbModInfo?>? lookup = null)
+    {
+        int[] crucible = CrucibleSlots(Mods, lookup ?? (_ => null));
+        return ToSpec(crucible);
+    }
+
+    /// <summary>For each modifier of a code, the Crucible slot it takes, or -1. A code marks Crucible modifiers as scourge
+    /// ones, so older versions read it; a scourge modifier that is no Crucible one, is past its range, or finds no slot
+    /// stays one.</summary>
+    public static int[] CrucibleSlots(IReadOnlyList<Mod> mods, Func<string, FbModInfo?> lookup) =>
+        CrucibleItems.Place([.. mods.Select(m => m.Scourge && lookup(m.Id) is { } info && CrucibleItems.IsNode(info, m.Values) ? info.Crucible : null)]);
+
+    FbSpec ToSpec(int[] crucible) => new(Unique is not null ? FoulbornMode.Unique : FoulbornMode.Base, Unique ?? "", BaseId ?? "",
         Unique is not null ? "unique" : Rarity, ItemLevel, Quality, Corrupted,
-        [.. Mods.Select(m => new FbModChoice(m.Id, m.Enchant ? FoulbornRole.FreeEnchant : m.Scourge ? FoulbornRole.FreeScourge
+        [.. Mods.Select((m, i) => new FbModChoice(m.Id, crucible[i] >= 0 ? FoulbornRole.Crucible : m.Enchant ? FoulbornRole.FreeEnchant : m.Scourge ? FoulbornRole.FreeScourge
                 : m.Implicit ? FoulbornRole.FreeImplicit : FoulbornRole.FreeExplicit,
-            m.Values, -1, m.Fractured))],
+            m.Values, crucible[i], m.Fractured))],
         Volatile: false, Free: true, Vestigial: Vestigial, Foulborn: Foulborn, States: States.Count > 0 ? States : null,
         Sockets: string.IsNullOrWhiteSpace(Sockets) ? null : Sockets);
 

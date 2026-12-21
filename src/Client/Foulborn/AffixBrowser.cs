@@ -13,8 +13,13 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 /// </summary>
 public sealed class AffixBrowser : IDisposable
 {
-    /// <summary>As many as the list shows, so it never scrolls beside its pager (gen_ui.py: browser_list_host).</summary>
+    /// <summary>As many as the list shows: a page of it, unless it scrolls (gen_ui.py: browser_list_host).</summary>
     public const int PageSize = 8;
+
+    /// <summary>Entries asked for at a time.</summary>
+    private int Page => _scrolls ? ListStyle.ServerPage : PageSize;
+    private bool _scrolls = ListStyle.Current.Scrolls;
+
     private static float ListWidth => WindowLayout.Current.ModifierList;
     private const string AllTags = "All categories";
     private static readonly string[] Sides = ["Both sides", "Prefixes only", "Suffixes only"];
@@ -80,12 +85,12 @@ public sealed class AffixBrowser : IDisposable
         _search.Settled += _ => Reload(0, force: true);
 
         _pager = new PagerView(layout, "browser", WindowLayout.Current.BrowserPager);
-        _pager.PageChosen += page => Reload((page - 1) * PageSize, force: true);
+        _pager.PageChosen += page => Reload((page - 1) * Page, force: true);
         if (layout.Find<IButton>("browser_add_button") is { } add)
             add.Clicked += AddSelected;
 
         _list = new ScrollingList(context, layout.Require<IUiControl>("browser_list_host"), "atc_fb_mods", ListWidth, PageSize * Theme.ModifierRowHeight,
-            scrollbarRoom: ScrollingList.PagedRoom, look: RowLook.Modifier);
+            scrollbarRoom: ScrollingList.PagedRoom, look: RowLook.Modifier, fullWhenItFits: true);
         _list.RowSelected += i => _selected = i;
         _client.ModsReceived += OnMods;
         ShowMessage("Choose an item first.");
@@ -122,6 +127,11 @@ public sealed class AffixBrowser : IDisposable
     public void OnFrame(float deltaSeconds)
     {
         _search.OnFrame(deltaSeconds);
+        if (_scrolls != ListStyle.Current.Scrolls)
+        {
+            _scrolls = !_scrolls;
+            Reload(_offset + _list.TopIndex, force: true);
+        }
         _list.OnFrame();
     }
 
@@ -132,6 +142,7 @@ public sealed class AffixBrowser : IDisposable
             ShowMessage("Choose an item first.");
             return;
         }
+        offset = PagedRows.PageStart(offset, Page);
         bool sided = Pool is FoulbornPool.Affix or FoulbornPool.Essence or FoulbornPool.AnyExplicit;
         string side = sided ? _sideCombo.SelectedIndex switch { 1 => "prefix", 2 => "suffix", _ => "" } : "";
         string tag = _tagCombo.SelectedIndex > 0 && _tagCombo.SelectedIndex - 1 < _tags.Count ? _tags[_tagCombo.SelectedIndex - 1] : "";
@@ -142,10 +153,10 @@ public sealed class AffixBrowser : IDisposable
         // item's modifiers and their families.
         bool mutated = Pool == FoulbornPool.Mutated;
         // Free mode leaves nothing out: the same modifier twice, or two of one family, are allowed.
-        var excludeIds = draft.Free ? [] : draft.Mods.Select(m => m.Info.Id).ToList();
-        var excludeFamilies = mutated || draft.Free ? [] : draft.Mods.SelectMany(m => m.Info.Families).Distinct().ToList();
+        var excludeIds = draft.Free ? [] : draft.Ordinary.Select(m => m.Info.Id).ToList();
+        var excludeFamilies = mutated || draft.Free ? [] : draft.Ordinary.SelectMany(m => m.Info.Families).Distinct().ToList();
         var request = new FbModsRequest(0, Pool, draft.Base?.Id ?? "", draft.Mode == FoulbornMode.Unique ? draft.Unique?.Name ?? "" : "",
-            draft.ItemLevel, _search.Text, side, tag, offset, PageSize, excludeIds, excludeFamilies);
+            draft.ItemLevel, _search.Text, side, tag, offset, Page, excludeIds, excludeFamilies);
         string signature = $"{request with { RequestId = 0, ExcludeIds = [], ExcludeFamilies = [] }}|{draft.Corrupted || draft.Volatile}|{string.Join(',', excludeIds)}|{string.Join(',', excludeFamilies)}";
         if (!force && signature == _signature) return;
         _signature = signature;
@@ -167,13 +178,21 @@ public sealed class AffixBrowser : IDisposable
         if (_addCaption is not null) _addCaption.Text = mutated ? "Replace original" : "Add to item";
     }
 
-    /// <summary>Whose modifiers these are, and what the pool allows when there is room for both.</summary>
+    /// <inheritdoc cref="ScrollingList.OnScreen"/>
+    public bool OnScreen { set => _list.OnScreen = value; }
+
+    /// <summary>Whose modifiers these are, and what the pool allows when there is room for both. Beside the Crucible switch
+    /// there is little: what the pool allows goes first then.</summary>
     private void ShowHint(FoulbornDraft draft, string rule)
     {
-        float room = WindowLayout.Current.ModifierWidth - 296f;
+        bool beside = draft.ShowsCrucible;
+        WindowLayout at = WindowLayout.Current;
+        float room = at.BrowserHint(beside);
+        if (_hint is not null)
+            UiPlace.At(_hint, WindowLayout.BrowserHintLeft, 24f, room, 34f, at.BrowserPager.ParentWidth, at.BrowserPager.ParentHeight);
         string item = $"for {(draft.Mode == FoulbornMode.Unique ? draft.Unique?.Name : null) ?? draft.Base?.Name}";
         string both = $"{item} - {rule}";
-        UiBits.Set(_hint, TextFit.LineWidth(both, "SmallNormalSC") <= room ? both : item, room, TextFit.SmallCaps);
+        UiBits.Set(_hint, TextFit.LineWidth(both, "SmallNormalSC") <= room ? both : beside ? rule : item, room, TextFit.SmallCaps);
     }
 
     private void OnMods(FbModsResponse response)
@@ -210,7 +229,7 @@ public sealed class AffixBrowser : IDisposable
             rows.Add(new ListRow(Pool == FoulbornPool.Corrupted && _draft is { Corrupted: false, Volatile: false }
                 ? "Corrupt the item first" : "Nothing matches (or it would clash with the item)", Theme.TextFaint, Selectable: false));
         _list.SetRows(rows);
-        _pages.At(_offset, _total, PageSize);
+        _pages.At(_offset, _total, Page);
         _pager.Show(_pages);
     }
 
@@ -237,6 +256,12 @@ public sealed class AffixBrowser : IDisposable
             facts.AddRange(TextFit.Wrap($"From: {m.Source}", 70).Select(line => new TooltipLine(line, Theme.TextMuted)));
         foreach (FbStatRange s in m.Stats)
             facts.Add(new TooltipLine($"{s.Stat}: {(s.Min == s.Max ? s.Min.ToString(System.Globalization.CultureInfo.InvariantCulture) : $"{s.Min} to {s.Max}")}", Theme.TextFaint));
+        if (m.Crucible is { } crucible)
+        {
+            facts.Add(new TooltipLine($"Crucible slot {string.Join(", ", crucible.Columns.Select(c => c + 1))}", FoulbornColours.Scourge));
+            if (crucible.Doubtful)
+                facts.AddRange(TextFit.Wrap("May not work: the server's code does not name every stat of it.", 70).Select(l => new TooltipLine(l, Theme.TextMuted)));
+        }
         if (m.Tags.Count > 0) facts.Add(new TooltipLine($"Categories: {string.Join(", ", m.Tags)}", Theme.TextFaint));
         sections.Add(new TooltipSection(facts));
         string title = m.Name.Length > 0 ? m.Name : Kind(m);
@@ -252,6 +277,7 @@ public sealed class AffixBrowser : IDisposable
             FoulbornProtocol.CorruptedGeneration => "Corruption implicit",
             FoulbornProtocol.ExarchGeneration => "Searing Exarch implicit",
             FoulbornProtocol.EaterGeneration => "Eater of Worlds implicit",
+            _ when m.Crucible is not null => "Crucible modifier",
             _ => $"Generation {m.Generation}",
         };
 
@@ -260,7 +286,7 @@ public sealed class AffixBrowser : IDisposable
         _mods = [];
         _selected = -1;
         _list.SetRows([new ListRow(text, Theme.TextFaint, Selectable: false)]);
-        _pages.At(0, 0, PageSize);
+        _pages.At(0, 0, Page);
         _pager.Show(_pages);
     }
 
