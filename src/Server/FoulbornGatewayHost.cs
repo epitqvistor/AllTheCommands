@@ -52,6 +52,12 @@ public sealed class FoulbornGatewayHost(Func<string, Player?> playerOf, Action<s
 
     FoulbornGameCatalog? _reported;
 
+    /// <summary>A new gem as the code has it; one with the corrupted level's experience is corrupted whatever the code says.</summary>
+    internal static Item GemOf(Item made, FoulbornItemCode code, int experience) => made with
+    {
+        GemExperience = experience, Quality = (byte)Math.Clamp(code.Quality, 0, 100), Corrupted = code.Corrupted || experience < 0,
+    };
+
     public async Task<FbBuildOutcome> SimpleAsync(string connectionId, FoulbornItemCode code, CancellationToken cancellationToken)
     {
         if (playerOf(connectionId) is not { } player)
@@ -75,11 +81,7 @@ public sealed class FoulbornGatewayHost(Func<string, Player?> playerOf, Action<s
             // The level the experience gives, up to the cap; one past the cap is the corrupted level (experience -1).
             int level = Math.Clamp(code.GemLevel, 1, found.Gem.MaxLevel + 1);
             int experience = level > found.Gem.MaxLevel ? -1 : found.Gem.ExperienceFor(level);
-            item = ItemCatalog.Create(found.Type) with
-            {
-                GemExperience = experience, GemVariant = found.Variant.Index, Quality = (byte)Math.Clamp(code.Quality, 0, 100),
-                Corrupted = code.Corrupted || level > found.Gem.MaxLevel,
-            };
+            item = GemOf(ItemCatalog.Create(found.Type) with { GemVariant = found.Variant.Index }, code, experience);
             (type, label) = (found.Type, $"{found.Variant.Name} {level}/{code.Quality}" + (level < code.GemLevel ? $" (the highest it goes is {level})" : ""));
         }
         else

@@ -9,7 +9,8 @@ namespace DualMod.AllTheCommands.Shared;
 /// </summary>
 /// <param name="Rarity">normal, magic, rare, unique, or gem, currency, "divination card"...</param>
 /// <param name="Names">The lines under the rarity: the name and the base, or one line of both.</param>
-/// <param name="Quality">0 for a catalyst's: the game copies the modifiers with it already in their values.</param>
+/// <param name="Quality">0 for a catalyst's: the plain copy has it in the modifiers' values already, the advanced copy
+/// says it over each (<see cref="ModTextLines.ScaledBy"/>).</param>
 /// <param name="Catalyst">Path of Building's catalyst ("Abrasive 20%"), which it writes the modifiers without; or null.</param>
 /// <param name="Sockets">As an item code has them ("RGB B"), or null when the text names none.</param>
 /// <param name="Level">A gem's level.</param>

@@ -296,7 +296,7 @@ public sealed class FoulbornServer : IDisposable
             if (Catalog(connectionId, Handler.FbItemText, out string? error) is not { } catalog)
                 return Refused(error ?? "The game data is not loaded.");
             if (!_allowFree) return Refused(FreeModeOff);
-            if (request.Text is { Length: > FoulbornProtocol.MaxCodeLength }) return Refused($"The copied item is longer than {FoulbornProtocol.MaxCodeLength} characters.");
+            if (request.Text is { Length: > FoulbornProtocol.MaxItemTextLength }) return Refused($"The copied item is longer than {FoulbornProtocol.MaxItemTextLength} characters.");
             if (!_reading.TryAdd(connectionId, 0)) return Refused("Another copied item is still being read.");
             try
             {

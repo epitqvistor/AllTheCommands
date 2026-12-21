@@ -9,7 +9,8 @@ namespace DualMod.AllTheCommands.Shared;
 /// implicit, enchantment, scourge, Crucible or fractured line with becomes a tag in front: "{implicit}", "{enchant}",
 /// "{scourge}", "{crucible}", "{fractured}". Of an item with variants (Path of Building writes the lines of every one)
 /// only the selected ones' lines are taken, and no "{disabled}" line. The game's advanced copy ("{ Prefix Modifier ... }"
-/// over "+90(80-99) to maximum Life") is read too.
+/// over "+90(80-99) to maximum Life") is read too; a line whose heading says that something scales it (a catalyst: "— 20%
+/// Increased"), which its numbers are without, gets "{scaled:20}".
 /// </summary>
 public static partial class ModTextLines
 {
@@ -89,7 +90,8 @@ public static partial class ModTextLines
             if (implicits > 0)
             {
                 implicits--;
-                if (tag.Length == 0) tag = Implicit;
+                // Path of Building's own enchantments (an anoint) are marked crafted only, among the implicits.
+                if (tag.Length == 0) tag = !copied && Has(line, "crafted") ? Enchant : Implicit;
             }
             if (copied && tag.Length == 0)
             {
@@ -98,6 +100,7 @@ public static partial class ModTextLines
             }
             string range = Range().Match(line).Value + (IsRescaled(line) ? CorruptedRange().Match(line).Value : "");
             string fractured = IsFractured(line) || heading.Contains("Fractured ", StringComparison.OrdinalIgnoreCase) ? $"{{{Fractured}}}" : "";
+            if (Scaled().Match(heading) is { Success: true } scaled && !Unscalable().IsMatch(line)) range = $"{{scaled:{scaled.Groups[1].Value}}}{range}";
             string wording = Untag(Unscalable().Replace(RolledRange().Replace(line, ""), ""));
             if (wording.Length > 0) lines.AddRange(Enumerable.Repeat((tag.Length > 0 ? $"{{{tag}}}" : "") + fractured + range + wording, times));
         }
@@ -113,6 +116,9 @@ public static partial class ModTextLines
     /// <summary>Whether Path of Building marks the line as scaled by a corruption, which its numbers are without.</summary>
     public static bool IsRescaled(string line) => CorruptedRange().Match(line) is { Success: true } m
         && double.TryParse(m.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double by) && by != 1;
+
+    /// <summary>By how many percent something on the item (a catalyst) scales the line, which its numbers are without; or null.</summary>
+    public static string? ScaledBy(string line) => ScaledMark().Match(line) is { Success: true } m ? m.Groups[1].Value : null;
 
     private static string TagOfHeading(string heading) =>
         heading.Contains("Implicit Modifier", StringComparison.OrdinalIgnoreCase) ? Implicit
@@ -153,8 +159,14 @@ public static partial class ModTextLines
     [GeneratedRegex(@"^\((?:[A-Za-z]|\d+%? of )(?!.*\)\s*\S)")]
     private static partial Regex Reminder();
 
-    [GeneratedRegex(@"^(Right[- ]click |Place into |Travel to |Can be used in |Can only be equipped to |Take this item to |Give this Contract |Shift click to |You must find the sculpture )", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(Right[- ]click |Place into |Travel to |Can be used in |Can only be equipped |Take this item to |Give this Contract |Shift click to |You must find the sculpture )", RegexOptions.IgnoreCase)]
     private static partial Regex Help();
+
+    [GeneratedRegex(@"\s[—–-]\s+(\d+)% Increased\s*\}$", RegexOptions.IgnoreCase)]
+    private static partial Regex Scaled();
+
+    [GeneratedRegex(@"\{scaled:(\d+)\}")]
+    private static partial Regex ScaledMark();
 
     [GeneratedRegex(@"^Implicits:\s*(\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex Implicits();

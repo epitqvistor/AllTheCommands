@@ -9,7 +9,7 @@ namespace DualMod.AllTheCommands.Shared;
 /// five more as "Selected Alt Variant: 4"). An item with "{version:1}" or "{group:2}" marks chooses a version and one
 /// variant per group instead ("Selected Version: 1", "Selected Variant Group: 2=5"). As its Item.lua (CheckModLineVariant).
 /// </summary>
-internal sealed partial class PobSelection
+public sealed partial class PobSelection
 {
     private readonly List<int> _variants = [];
     private readonly Dictionary<int, int> _groups = [];
@@ -51,6 +51,13 @@ internal sealed partial class PobSelection
     public int Count(string line)
     {
         if (line.Contains("{disabled}", StringComparison.OrdinalIgnoreCase)) return 0;
+        return Chosen(line);
+    }
+
+    private bool IsChosen(string line) => Chosen(line) > 0;
+
+    private int Chosen(string line)
+    {
         if (!_listed) return 1;
         int[]? variants = Ids(line, "variant");
         if (!_grouped)
@@ -81,6 +88,18 @@ internal sealed partial class PobSelection
             i += taken;
         }
         return [.. joined];
+    }
+
+    /// <summary>A text without the lines of the variants that are not chosen: Path of Building writes those of all, up to
+    /// 80 KB of them. The implicits, which it counts, stay as they are.</summary>
+    public static string Reduce(string text)
+    {
+        string[] all = [.. text.Split('\n').Select(l => l.Trim())];
+        var selection = new PobSelection(all);
+        int head = Array.FindIndex(all, l => l.StartsWith("Implicits:", StringComparison.OrdinalIgnoreCase));
+        if (head < 0 || !selection._listed || !int.TryParse(all[head]["Implicits:".Length..], NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out int implicits)) return text;
+        long counted = head + (long)implicits * MostLines;
+        return string.Join('\n', all.Where((l, i) => i <= counted || !IsMarked(l) || selection.IsChosen(l)));
     }
 
     /// <summary>Most lines tried as one modifier.</summary>

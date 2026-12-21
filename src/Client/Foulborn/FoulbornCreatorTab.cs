@@ -608,7 +608,8 @@ public sealed class FoulbornCreatorTab : ITabPage
         if (CopiedItem.Is(text))
         {
             Disarm();
-            if (text.Length > FoulbornProtocol.MaxCodeLength) Say("That is too long for one copied item.", Theme.Error);
+            if (text.Length > FoulbornProtocol.MaxItemTextLength) text = PobSelection.Reduce(text);
+            if (text.Length > FoulbornProtocol.MaxItemTextLength) Say("That is too long for one copied item.", Theme.Error);
             else
             {
                 _client.RequestItemText(text);
@@ -720,6 +721,7 @@ public sealed class FoulbornCreatorTab : ITabPage
     /// <summary>One code onto the draft: its unique or base is loaded, then its modifiers.</summary>
     private void StartImport(FoulbornItemCode code)
     {
+        _client.DropItemText();
         _pendingCode = code;
         _unread = [];
         _draft.Free = true;
@@ -895,6 +897,7 @@ public sealed class FoulbornCreatorTab : ITabPage
     {
         if (newItem)
         {
+            _client.DropItemText();
             _customPending = false;
             StopEdit();
             _preview?.CustomResult("", Theme.TextMuted, []);

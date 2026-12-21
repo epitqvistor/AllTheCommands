@@ -9,7 +9,7 @@ namespace AllTheCommands.Server.Tests;
 /// <summary>Pasting a whole character: codes are made in order; once the inventory is full the rest wait.</summary>
 public sealed class FoulbornImportTests
 {
-    sealed class NullSink : IGatewayPacketSink
+    internal sealed class NullSink : IGatewayPacketSink
     {
         public Task SendPacketAsync(string connectionId, ushort opcode, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task SendChatReplyAsync(string connectionId, string text, CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -27,7 +27,7 @@ public sealed class FoulbornImportTests
         public IEnumerable<ValueOption>? GetValues(string kind) => null;
     }
 
-    static readonly ServerAccess GmAccess = new(new GmCommands());
+    internal static readonly ServerAccess GmAccess = new(new GmCommands());
 
     static FbModInfo Mod(string id) => new(id, id, 1, 1, [], [1], [new FbStatRange(id + "_s", 1, 5)], [id], "test", 0);
 

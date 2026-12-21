@@ -1,5 +1,6 @@
 using DualMod.AllTheCommands.Server.Foulborn;
 using DualMod.AllTheCommands.Shared;
+using LocalExile.Client.ServerBridge;
 using Xunit;
 
 namespace AllTheCommands.Server.Tests;
@@ -53,10 +54,12 @@ public sealed class CopiedItemTests
         public IReadOnlyList<FbClassInfo> Classes => [];
         public IReadOnlyList<FbBaseInfo> Bases =>
         [
-            Base("vest", "Silken Vest"), Base("plain", "Vest"), Base("ring1", "Two-Stone Ring", "+(12-16)% to Lightning Resistance"), Base("ring2", "Two-Stone Ring", "+(12-16) to maximum Life"), Base("contract", "Contract: Bunker"),
+            Base("vest", "Silken Vest"), Base("plain", "Vest"), Base("ring1", "Two-Stone Ring", "+(12-16)% to Lightning Resistance"), Base("ring2", "Two-Stone Ring", "+(12-16) to maximum Life"), Base("contract", "Contract: Bunker"), Base("staff", "Maelström Staff"),
         ];
         static FbBaseInfo Base(string id, string name, params string[] implicits) => new(id, name, "c", "C", 1, 1, 1, true, implicits);
-        public IReadOnlyList<FbUniqueInfo> Uniques => [Unique("Vanity (Legacy)", true), Unique("Vanity", false), Unique("Timetwist", false), Unique("Contract: The Twins", false)];
+        public Action? OnUniques;
+        public IReadOnlyList<FbUniqueInfo> Uniques { get { OnUniques?.Invoke(); return All; } }
+        static IReadOnlyList<FbUniqueInfo> All => [Unique("Vanity (Legacy)", true), Unique("Vanity", false), Unique("Timetwist", false), Unique("Contract: The Twins", false)];
         static FbUniqueInfo Unique(string name, bool legacy) => new(name, "jewel", "Timeless Jewel", "c", "C", 0, legacy);
         public (FbBaseInfo Base, IReadOnlyList<FbModInfo> Implicits, int MaxPrefixes, int MaxSuffixes)? BaseDetail(string baseId) =>
             (Bases.First(b => b.Id == baseId), baseId == "ring2" ? [Mod("RingLife", ("life", 12, 16))] : [], 3, 3);
@@ -302,6 +305,94 @@ public sealed class CopiedItemTests
         var read = Read("Rarity: Unique\nTimetwist\nTimeless Jewel\n--------\nItem Level: 84\n--------\n12% increased Skill Effect Duration\nConduit");
         Assert.Empty(read.Problems);
         Assert.Equal([("Duration", 12), ("Conduit", 1)], read.Code!.Mods.Select(m => (m.Id, m.Values[0])));
+    }
+
+    [Fact]
+    public void A_unique_s_own_modifier_is_found_on_both_sides_of_0()
+    {
+        foreach (string line in new[] { "12% reduced", "3% reduced", "1% increased" })
+        {
+            var read = Read($"Rarity: Unique\nTimetwist\nTimeless Jewel\n--------\nItem Level: 84\n--------\n{line} Skill Effect Duration\nConduit");
+            Assert.Empty(read.Problems);
+            Assert.Equal(("Duration", (line.Contains("reduced") ? -1 : 1) * int.Parse(line[..line.IndexOf('%')])), (read.Code!.Mods[0].Id, read.Code.Mods[0].Values[0]));
+        }
+    }
+
+    [Fact]
+    public void Enchantments_Path_of_Building_marks_crafted_only_are_enchantments()
+    {
+        var read = Read(PobVest + "Implicits: 2\n{crafted}+5 to maximum Life\n+6 to maximum Life\n{crafted}+7 to maximum Life");
+        Assert.Equal([(5, true, false), (6, false, true), (7, false, false)], read.Code!.Mods.Select(m => (m.Values[0], m.Enchant, m.Implicit)));
+    }
+
+    [Fact]
+    public void What_a_catalyst_adds_to_an_advanced_copy_is_reported()
+    {
+        const string text = "Rarity: Rare\nDoom\nTwo-Stone Ring\n--------\nQuality (Life and Mana Modifiers): +20% (augmented)\n--------\nItem Level: 84\n--------\n"
+            + "{ Implicit Modifier — Life }\n+14(12-16) to maximum Life (implicit)\n--------\n{ Prefix Modifier \"Blue\" (Tier: 4) — Mana  — 20% Increased }\n+40(35-45) to maximum Mana";
+        var read = Read(text);
+        Assert.Equal(40, read.Code!.Mods.Single(m => m.Id == "Mana").Values[0]);
+        var problem = Assert.Single(read.Problems);
+        Assert.Equal("+40 to maximum Mana", problem.Line);
+        Assert.Contains("20%", problem.Problem);
+        Assert.Empty(Read(text + " — Unscalable Value").Problems);
+    }
+
+    [Fact]
+    public void Names_without_their_marks_and_bases_that_cannot_be_told_apart()
+    {
+        Assert.Equal("staff", Read("Rarity: Rare\nDoom\nMaelstrom Staff\nItem Level: 84\nImplicits: 0\n+10 to maximum Life").Code!.BaseId);
+        Assert.Equal("staff", Read("Rarity: Magic\nHale Maelstrom Staff of the Fox\nItem Level: 84\nImplicits: 0\n+10 to maximum Life").Code!.BaseId);
+        Assert.Contains("Several bases", Assert.Single(Read("Rarity: Rare\nDoom\nTwo-Stone Ring (Armour/Evasion)\nItem Level: 84\nImplicits: 0\n+10 to maximum Life").Problems).Problem);
+    }
+
+    [Fact]
+    public void A_plain_quiver_s_help_is_no_modifier() =>
+        Assert.Empty(ModTextLines.Of("Rarity: Normal\nQuiver\n--------\nItem Level: 84\n--------\nCan only be equipped if you are wielding a Bow."));
+
+    [Fact]
+    public void A_text_with_very_many_variants_is_read_the_same_without_the_others()
+    {
+        string text = PobVest + string.Concat(Enumerable.Range(1, 900).Select(i => $"Variant: V{i}\n")) + "Selected Variant: 700\nHas Alt Variant: true\nSelected Alt Variant: 3\nImplicits: 2\n"
+            + "{variant:1}+1 to maximum Mana\n{variant:700}+2 to maximum Mana\n+3 to maximum Mana\n"
+            + string.Concat(Enumerable.Range(1, 900).Select(i => $"{{variant:{i}}}+{i} to maximum Life\n"));
+        string reduced = PobSelection.Reduce(text);
+        Assert.True(text.Length > FoulbornProtocol.MaxItemTextLength && reduced.Length < FoulbornProtocol.MaxItemTextLength, $"{text.Length} -> {reduced.Length}");
+        Assert.Equal(ModTextLines.Of(text), ModTextLines.Of(reduced));
+        Assert.Equal(["{implicit}+2 to maximum Mana", "+3 to maximum Mana", "+3 to maximum Life", "+700 to maximum Life"], ModTextLines.Of(reduced));
+        Assert.Equal(Vest, PobSelection.Reduce(Vest));
+    }
+
+    sealed class Host(Catalog catalog) : IFoulbornHost
+    {
+        public IFoulbornCatalog? CatalogFor(string connectionId, out string? error) { error = null; return catalog; }
+        public Task<FbBuildOutcome> BuildAsync(string connectionId, FoulbornPlan plan, bool deliver, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<FbBuildOutcome> SimpleAsync(string connectionId, FoulbornItemCode code, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public FoulbornItemCode? Held(string connectionId, out uint itemId, out string? error) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void The_server_refuses_what_it_should_not_read()
+    {
+        var catalog = new Catalog();
+        FoulbornServer Server(bool free) => new(new ClientBridgeHost(new FoulbornImportTests.NullSink()), new Host(catalog), FoulbornImportTests.GmAccess, free);
+        Assert.NotNull(Server(true).ItemText("c1", new FbItemTextRequest(1, Vest)).Code);
+        Assert.Null(Server(false).ItemText("c1", new FbItemTextRequest(1, Vest)).Code);
+        Assert.Contains("longer", Server(true).ItemText("c1", new FbItemTextRequest(1, Vest + new string(' ', FoulbornProtocol.MaxItemTextLength))).Error);
+        Assert.Contains("no copied item", Server(true).ItemText("c1", new FbItemTextRequest(1, "hello")).Error);
+        // While one is read, a second of the same player is refused; another player's is not, nor the next one.
+        var server = Server(true);
+        FbItemTextResponse? same = null, other = null;
+        catalog.OnUniques = () =>
+        {
+            catalog.OnUniques = null;
+            same = server.ItemText("c1", new FbItemTextRequest(2, Vest));
+            other = server.ItemText("c2", new FbItemTextRequest(3, Vest));
+        };
+        Assert.NotNull(server.ItemText("c1", new FbItemTextRequest(1, "Rarity: Unique\nTimetwist\nTimeless Jewel\n--------\nItem Level: 84")).Code);
+        Assert.Contains("still being read", same!.Error);
+        Assert.NotNull(other!.Code);
+        Assert.NotNull(server.ItemText("c1", new FbItemTextRequest(4, Vest)).Code);
     }
 
     [Fact]

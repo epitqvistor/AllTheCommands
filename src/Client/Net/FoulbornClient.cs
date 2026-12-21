@@ -105,6 +105,9 @@ public sealed class FoulbornClient : IDisposable
     public void RequestItemText(string text) =>
         _context.Net.Send(new FbItemTextRequest(_itemTextId = ++_nextId, text));
 
+    /// <summary>Another item took the place of the copied one that is being read: its answer is not wanted any more.</summary>
+    public void DropItemText() => _itemTextId = -1;
+
     public void RequestMods(FbModsRequest request) =>
         _context.Net.Send(request with { RequestId = _modsId = ++_nextId });
 
