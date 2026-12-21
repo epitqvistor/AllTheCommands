@@ -123,7 +123,7 @@ public sealed class AllTheCommandsServerMod : IDisposable
             .Where(x => x.Rank >= 0)
             .OrderBy(x => x.Rank)
             // The notables' rows show their names, which their ids can differ from.
-            .ThenBy(x => kind == AllTheCommandsProtocol.ClusterNotableKind ? x.Value.Detail : x.Value.Value, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => kind == AllTheCommandsProtocol.ClusterNotableKind ? x.Value.Detail : ItemSuggestions.Name(x.Value), StringComparer.OrdinalIgnoreCase)
             .ToList();
         return new ValuesResponse(request.RequestId, kind, query,
             [.. ranked.Take(limit).Select(x => x.Value)], ranked.Count);
@@ -132,10 +132,12 @@ public sealed class AllTheCommandsServerMod : IDisposable
     private static int Rank(ValueOption option, string query)
     {
         if (query.Length == 0) return 3;
-        if (option.Value.Equals(query, StringComparison.OrdinalIgnoreCase)) return 0;
-        if (option.Value.StartsWith(query, StringComparison.OrdinalIgnoreCase)) return 1;
-        if (option.Value.Contains(query, StringComparison.OrdinalIgnoreCase)) return 2;
-        return option.Detail.Contains(query, StringComparison.OrdinalIgnoreCase) ? 3 : -1;
+        string name = ItemSuggestions.Name(option);
+        if (name.Equals(query, StringComparison.OrdinalIgnoreCase)) return 0;
+        if (name.StartsWith(query, StringComparison.OrdinalIgnoreCase)) return 1;
+        if (name.Contains(query, StringComparison.OrdinalIgnoreCase)) return 2;
+        return option.Detail.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || option.Value.Contains(query, StringComparison.OrdinalIgnoreCase) ? 3 : -1;
     }
 
     public async Task<ExecuteResponse> ExecuteAsync(string connectionId, ExecuteRequest request, CancellationToken cancellationToken)
