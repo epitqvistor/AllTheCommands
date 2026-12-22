@@ -72,14 +72,9 @@ public sealed class FoulbornGatewayHost(Func<string, Player?> playerOf, Action<s
                     || x.Variant.Name.Equals(gemName + " Support", StringComparison.OrdinalIgnoreCase));
             if (found.Type is null) return new FbBuildOutcome(false, false, $"No gem \"{gemName}\".", null);
             if (!found.Type.Supported) return new FbBuildOutcome(false, false, $"{found.Variant.Name} cannot be written by the server yet.", null);
-            // The level the experience gives, up to the cap; one past the cap is the corrupted level (experience -1).
-            int level = Math.Clamp(code.GemLevel, 1, found.Gem.MaxLevel + 1);
-            int experience = level > found.Gem.MaxLevel ? -1 : found.Gem.ExperienceFor(level);
-            item = ItemCatalog.Create(found.Type) with
-            {
-                GemExperience = experience, GemVariant = found.Variant.Index, Quality = (byte)Math.Clamp(code.Quality, 0, 100),
-                Corrupted = level > found.Gem.MaxLevel,
-            };
+            // Up to level 40 (GemLevels.cs); anything past the cap is corrupted.
+            int level = Math.Clamp(code.GemLevel, 1, GemGatewayCommand.Highest(player, found.Gem, found.Variant));
+            item = GemGatewayCommand.Make(found.Type, found.Gem, found.Variant, level, code.Quality);
             (type, label) = (found.Type, $"{found.Variant.Name} {level}/{code.Quality}" + (level < code.GemLevel ? $" (the highest it goes is {level})" : ""));
         }
         else

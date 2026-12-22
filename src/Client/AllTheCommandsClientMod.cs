@@ -98,6 +98,7 @@ public sealed class AllTheCommandsClientMod : IClientMod
         }, priority: 50, allowWhenTextInputFocused: true));
 
         TextBoxText.Initialize(context);
+        GemLevelHooks.Install(context);
         Dropdowns.Initialize(context);
         ItemArt.Initialize(context);
         PanelTooltip.Initialize(context);

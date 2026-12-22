@@ -24,10 +24,12 @@
     <Compile Include="..\..\src\Server\CampaignResetGatewayCommand.cs" Link="CampaignResetGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\RecipeUnlockGatewayCommand.cs" Link="RecipeUnlockGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CustomStatRowsGatewayHost.cs" Link="CustomStatRowsGatewayHost.cs" />
+    <Compile Include="..\..\src\Server\GemGatewayCommand.cs" Link="GemGatewayCommand.cs" />
     <Compile Include="EditTests.cs" />
     <Compile Include="AutoDoorsTests.cs" />
     <Compile Include="ShroudWalkerTests.cs" />
     <Compile Include="BreachGiftsTests.cs" />
+    <Compile Include="GemTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

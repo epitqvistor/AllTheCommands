@@ -3,7 +3,7 @@
   "name": "All The Commands",
   "description": "An in-game window that runs the chat commands (GM Commands, the server's own and other mods') from organised, searchable panels, and an Item Creator for Foulborn uniques and base items.",
   "author": "epitqvistor",
-  "version": "2.17.2",
+  "version": "2.18.1",
   "compatibleClientVersions": [
     "0.7.3-beta"
   ],
@@ -44,7 +44,7 @@
       "patches/all-the-commands.datpatch.json"
     ],
     "rawAccess": true,
-    "rawAccessJustification": "Reads and sets the text of .ui TextBoxes on 3.29.3d, where LECE before 1.8.0 rejects them in ui_textbox_get_text/set_text (their vtable is the derived TextBox at image_base+0x30321C0, not +0x30321A0): reads the content wstring at +0x338 after VirtualQuery checks, and writes through the game's own set-text (interface +0x298, slot 2) only when the vtable slots match. No hooks or patches; remove once the mod requires LECE 1.8.0.",
+    "rawAccessJustification": "Reads and sets the text of .ui TextBoxes on 3.29.3d, where LECE before 1.8.0 rejects them in ui_textbox_get_text/set_text (their vtable is the derived TextBox at image_base+0x30321C0, not +0x30321A0): reads the content wstring at +0x338 after VirtualQuery checks, and writes through the game's own set-text (interface +0x298, slot 2) only when the vtable slots match. Also hooks two client functions (image_base+0x24763D0, +0x2476520, prologue bytes checked) so gems above level 21 show their real level.",
     "customOpcodes": [],
     "gealBuiltins": [],
     "customControls": [],
