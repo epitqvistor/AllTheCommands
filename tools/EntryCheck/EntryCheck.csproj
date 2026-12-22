@@ -25,6 +25,7 @@
     <Compile Include="..\..\src\Server\RecipeUnlockGatewayCommand.cs" Link="RecipeUnlockGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\BreachGiftsGatewayCommand.cs" Link="BreachGiftsGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CustomStatRowsGatewayHost.cs" Link="CustomStatRowsGatewayHost.cs" />
+    <Compile Include="..\..\src\Server\GemGatewayCommand.cs" Link="GemGatewayCommand.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Server\DualMod.AllTheCommands.Server.csproj" />
