@@ -15,7 +15,7 @@ public sealed class FoulbornServer : IDisposable
     private readonly IFoulbornHost _host;
     private readonly Action<string> _log;
     private readonly List<IDisposable> _subscriptions = [];
-    private readonly ConcurrentDictionary<string, byte> _building = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> _building = new(StringComparer.Ordinal), _reading = new(StringComparer.Ordinal);
     private readonly ServerAccess _access;
     private readonly bool _allowFree;
 
@@ -64,6 +64,8 @@ public sealed class FoulbornServer : IDisposable
             await session.SendAsync(channel, ModLookup(session.ConnectionId, request), cancellationToken: ct)));
         _subscriptions.Add(_bridge.On<FbModTextRequest>(channel, async (session, request, ct) =>
             await session.SendAsync(channel, ModText(session.ConnectionId, request), cancellationToken: ct)));
+        _subscriptions.Add(_bridge.On<FbItemTextRequest>(channel, async (session, request, ct) =>
+            await session.SendAsync(channel, ItemText(session.ConnectionId, request), cancellationToken: ct)));
         _subscriptions.Add(_bridge.On<FbBuildRequest>(channel, async (session, request, ct) =>
             await session.SendAsync(channel, await BuildAsync(session.ConnectionId, request, ct), cancellationToken: ct)));
     }
@@ -274,15 +276,7 @@ public sealed class FoulbornServer : IDisposable
             var lines = (request.Lines ?? []).Where(l => l is { Length: > 0 and <= ModTextLines.MaxLength }).Take(FoulbornProtocol.MaxTextLines).ToList();
             string unique = request.Unique ?? "", baseId = request.BaseId ?? "";
             int itemLevel = Math.Clamp(request.ItemLevel, 1, 100);
-            IReadOnlyList<FbModInfo> Pool(string pool) => catalog.Pool(pool, baseId, unique, itemLevel, out _) ?? [];
-            string[][] groups = unique.Length > 0
-                ? [[FoulbornPool.Mutated], [FoulbornPool.Affix], [FoulbornPool.UniqueImplicit], [FoulbornPool.Corrupted]]
-                : [[FoulbornPool.Affix, FoulbornPool.Essence], [FoulbornPool.Eldritch], [FoulbornPool.UniqueImplicit], [FoulbornPool.Corrupted]];
-            var scope = new ModTextMatcher.Scope([.. groups.Select(g => g.Select(p => (p, Pool(p))).ToList())],
-                Pool(FoulbornPool.AnyExplicit), catalog.Word, request.Free, request.Free ? catalog.Carriers : null,
-                // Read only for a line marked as one.
-                () => (Pool(FoulbornPool.AnyCrucible), Pool(FoulbornPool.Crucible).Select(m => m.Id).ToHashSet(StringComparer.Ordinal)));
-            var found = ModTextMatcher.Match(lines, scope);
+            var found = ModTextMatcher.Match(lines, CopiedItemReader.Scope(catalog, baseId, unique, itemLevel, request.Free));
             if (request.Edit is { Values: not null } edit && lines.Count == 1 && catalog.AnyMod(edit.Id) is { } edited)
             {
                 // The edited modifier's lines may have been read as several modifiers: it is still one.
@@ -292,6 +286,26 @@ public sealed class FoulbornServer : IDisposable
             }
             return new FbModTextResponse(request.RequestId, found, null);
         }, ex => new FbModTextResponse(request.RequestId, [], ex.Message));
+
+    /// <summary>Reads an item copied in game or from Path of Building into an item code (<see cref="CopiedItemReader"/>).</summary>
+    public FbItemTextResponse ItemText(string connectionId, FbItemTextRequest request) =>
+        Guard(() =>
+        {
+            FbItemTextResponse Refused(string message) => new(request.RequestId, null, [], message);
+            // The access gate first, as in BuildAsync; an item code is always free mode.
+            if (Catalog(connectionId, Handler.FbItemText, out string? error) is not { } catalog)
+                return Refused(error ?? "The game data is not loaded.");
+            if (!_allowFree) return Refused(FreeModeOff);
+            if (request.Text is { Length: > FoulbornProtocol.MaxItemTextLength }) return Refused($"The copied item is longer than {FoulbornProtocol.MaxItemTextLength} characters.");
+            if (!_reading.TryAdd(connectionId, 0)) return Refused("Another copied item is still being read.");
+            try
+            {
+                if (CopiedItemReader.Parse(request.Text, catalog, out error) is not { } item) return Refused(error ?? "That is no copied item.");
+                var read = CopiedItemReader.Read(item, catalog);
+                return new FbItemTextResponse(request.RequestId, read.Code?.Write(), read.Problems, read.Error);
+            }
+            finally { _reading.TryRemove(connectionId, out _); }
+        }, ex => new FbItemTextResponse(request.RequestId, null, [], ex.Message));
 
     /// <summary>Checks the spec against the game data and the rules (<see cref="FoulbornRules"/>), then builds it.</summary>
     public async Task<FbBuildResponse> BuildAsync(string connectionId, FbBuildRequest request, CancellationToken cancellationToken)

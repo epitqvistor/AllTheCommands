@@ -16,7 +16,7 @@ public sealed class FoulbornClient : IDisposable
     private readonly ReplyGate? _gate;
     private readonly List<IDisposable> _subscriptions = [];
     private int _nextId;
-    private int _classesId = -1, _basesId = -1, _uniquesId = -1, _baseDetailId = -1, _uniqueDetailId = -1, _modsId = -1, _lookupId = -1, _modTextId = -1, _crucibleId = -1, _importId = -1, _heldId = -1;
+    private int _classesId = -1, _basesId = -1, _uniquesId = -1, _baseDetailId = -1, _uniqueDetailId = -1, _modsId = -1, _lookupId = -1, _modTextId = -1, _crucibleId = -1, _importId = -1, _heldId = -1, _itemTextId = -1;
     private int _previewId = -1, _generateId = -1;
     private float _generateElapsed;
 
@@ -41,6 +41,7 @@ public sealed class FoulbornClient : IDisposable
             if (_importIds.Remove(r.RequestId)) ImportCompleted?.Invoke(r, r.RequestId == _importId);
         })));
         _subscriptions.Add(context.Net.On<FbHeldItemResponse>(r => Raise(r.RequestId == _heldId, () => HeldReceived?.Invoke(r))));
+        _subscriptions.Add(context.Net.On<FbItemTextResponse>(r => Raise(r.RequestId == _itemTextId, () => ItemTextReceived?.Invoke(r))));
         _subscriptions.Add(context.Net.On<FbBuildResponse>(r => OnGameThread(() => HandleBuild(r))));
     }
 
@@ -57,6 +58,7 @@ public sealed class FoulbornClient : IDisposable
     /// <summary>An Import's answer, and whether it is the answer to the latest Import (false: a late one).</summary>
     public event Action<FbImportResponse, bool>? ImportCompleted;
     public event Action<FbHeldItemResponse>? HeldReceived;
+    public event Action<FbItemTextResponse>? ItemTextReceived;
     public event Action<FbBuildResponse>? PreviewReceived;
     public event Action<FbBuildResponse>? GenerateCompleted;
 
@@ -98,6 +100,13 @@ public sealed class FoulbornClient : IDisposable
     /// <summary>Modifiers typed or pasted as the item words them.</summary>
     public void RequestModText(FbModTextRequest request) =>
         _context.Net.Send(request with { RequestId = _modTextId = ++_nextId });
+
+    /// <summary>A copied item, to be read into an item code.</summary>
+    public void RequestItemText(string text) =>
+        _context.Net.Send(new FbItemTextRequest(_itemTextId = ++_nextId, text));
+
+    /// <summary>Another item took the place of the copied one that is being read: its answer is not wanted any more.</summary>
+    public void DropItemText() => _itemTextId = -1;
 
     public void RequestMods(FbModsRequest request) =>
         _context.Net.Send(request with { RequestId = _modsId = ++_nextId });
@@ -169,6 +178,7 @@ public sealed class FoulbornClient : IDisposable
         ModsReceived = null;
         CrucibleReceived = null;
         ModTextReceived = null;
+        ItemTextReceived = null;
         PreviewReceived = null;
         GenerateCompleted = null;
     }

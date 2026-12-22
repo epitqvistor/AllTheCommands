@@ -76,6 +76,8 @@ public sealed class StatCarriersTests
     {
         Assert.NotNull(One("+500 to Armour", free: false).Problem);
         Assert.NotNull(One("20% more Fun").Problem);
+        Assert.NotNull(One("+99999999999 to Armour").Problem);
+        Assert.NotNull(One($"+{new string('9', 60)} to Armour").Problem);
         Assert.NotNull(One("+500 to Armour", carriers: new StatCarriers(Descriptions, [], _ => true)).Problem);
     }
 }

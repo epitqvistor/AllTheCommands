@@ -1,3 +1,4 @@
+using DualMod.AllTheCommands.Shared;
 using GameServer.Core.Protocol.Instance;
 using Xunit;
 
@@ -53,6 +54,19 @@ public sealed class EditTests
         Assert.Equal(500u, item.Sockets[0].Gem!.TypeHash);
         Assert.Contains("rare name", kept);
         Assert.Contains("1 socketed gem(s)", kept);
+    }
+
+    [Theory]
+    [InlineData(false, 20, false)]
+    [InlineData(true, 20, true)]
+    [InlineData(false, 21, true)]
+    [InlineData(false, 40, true)]
+    public void A_gem_is_corrupted_when_the_code_or_its_level_is(bool said, int level, bool corrupted)
+    {
+        var code = FoulbornItemCode.Parse($"{{\"gem\":\"Fireball\",\"level\":{level},\"quality\":20{(said ? ",\"corrupted\":true" : "")}}}", out string? error)!;
+        Assert.Null(error);
+        var gem = FoulbornGatewayHost.GemOf(new Item(42, ["Base"], 1) { Corrupted = level > 20 }, code);
+        Assert.Equal(corrupted, gem.Corrupted);
     }
 
     [Fact]

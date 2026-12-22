@@ -52,6 +52,9 @@ public sealed class FoulbornGatewayHost(Func<string, Player?> playerOf, Action<s
 
     FoulbornGameCatalog? _reported;
 
+    /// <summary>A new gem, corrupted when the code says so; one above its cap is whatever the code says.</summary>
+    internal static Item GemOf(Item made, FoulbornItemCode code) => made with { Corrupted = made.Corrupted || code.Corrupted };
+
     public async Task<FbBuildOutcome> SimpleAsync(string connectionId, FoulbornItemCode code, CancellationToken cancellationToken)
     {
         if (playerOf(connectionId) is not { } player)
@@ -74,7 +77,7 @@ public sealed class FoulbornGatewayHost(Func<string, Player?> playerOf, Action<s
             if (!found.Type.Supported) return new FbBuildOutcome(false, false, $"{found.Variant.Name} cannot be written by the server yet.", null);
             // Up to level 40 (GemLevels.cs); anything past the cap is corrupted.
             int level = Math.Clamp(code.GemLevel, 1, GemGatewayCommand.Highest(player, found.Gem, found.Variant));
-            item = GemGatewayCommand.Make(found.Type, found.Gem, found.Variant, level, code.Quality);
+            item = GemOf(GemGatewayCommand.Make(found.Type, found.Gem, found.Variant, level, code.Quality), code);
             (type, label) = (found.Type, $"{found.Variant.Name} {level}/{code.Quality}" + (level < code.GemLevel ? $" (the highest it goes is {level})" : ""));
         }
         else

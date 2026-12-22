@@ -175,7 +175,8 @@ public static class ModWording
                 "divide_by_one_hundred_2dp" or "divide_by_one_hundred_2dp_if_required" => Math.Round(value / 100, 2),
                 "divide_by_one_hundred_and_negate" => -value / 100,
                 "divide_by_one_thousand" => value / 1000,
-                "per_minute_to_per_second" => Math.Round(value / 60, 1),
+                // The client shows two decimals ("Regenerate 22.57 Life per second", copied in game).
+                "per_minute_to_per_second" => Math.Round(value / 60, 2),
                 "per_minute_to_per_second_0dp" => Math.Round(value / 60, 0),
                 "per_minute_to_per_second_1dp" => Math.Round(value / 60, 1),
                 "per_minute_to_per_second_2dp" or "per_minute_to_per_second_2dp_if_required" => Math.Round(value / 60, 2),

@@ -48,6 +48,10 @@ public static class FoulbornProtocol
     /// <summary>Longest item code the server parses.</summary>
     public const int MaxCodeLength = 16 * 1024;
 
+    /// <summary>Longest copied item sent to the server: half of what one message holds, as line ends take two characters in
+    /// it. The longest text Path of Building has (Pearl of Tsoatha, 79 KB) is 23 KB without its other variants' lines.</summary>
+    public const int MaxItemTextLength = 32 * 1024;
+
     /// <summary>The widest value free mode lets a stat take, on the client and on the server: small enough that one stat,
     /// raised by the item's modifier effect (at most <see cref="MaxFreeEffectPercent"/>, so doubled) and summed over
     /// <see cref="MaxFreeSpecMods"/> modifiers on each of <see cref="FreeStackedItems"/> items, still fits the Gateway's int
@@ -360,6 +364,12 @@ public sealed record FbModTextRequest(int RequestId, IReadOnlyList<string> Lines
 
 /// <summary>S→C: what the lines are, in order.</summary>
 public sealed record FbModTextResponse(int RequestId, IReadOnlyList<FbTextMod> Mods, string? Error);
+
+/// <summary>C→S: an item as the game or Path of Building copies it (<see cref="CopiedItem"/>), to make an item code of.</summary>
+public sealed record FbItemTextRequest(int RequestId, string Text);
+
+/// <summary>S→C: the copied item's code, or why there is none. <paramref name="Problems"/>: its modifiers the code lacks.</summary>
+public sealed record FbItemTextResponse(int RequestId, string? Code, IReadOnlyList<FbTextMod> Problems, string? Error);
 
 /// <summary>One typed modifier (several lines, when they are one modifier).</summary>
 /// <param name="Candidates">The modifiers it can be, best first; empty when it cannot be added.</param>

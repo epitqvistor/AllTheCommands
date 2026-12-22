@@ -23,7 +23,8 @@ public sealed record FoulbornItemCode(string? Unique, string? BaseId, string Rar
         bool Scourge = false);
 
     /// <summary>A skill gem by name ("gem": any variant, Awakened ones included); <see cref="GemLevel"/> up to 40
-    /// (past the gem's cap it is corrupted), <see cref="Quality"/> its quality.</summary>
+    /// (past the gem's cap it is corrupted), <see cref="Quality"/> its quality; <see cref="Corrupted"/> corrupts it at any
+    /// level.</summary>
     public string? Gem { get; init; }
 
     public int GemLevel { get; init; } = 1;
@@ -63,7 +64,7 @@ public sealed record FoulbornItemCode(string? Unique, string? BaseId, string Rar
 
             string? unique = Str("unique"), baseId = Str("base");
             if (Str("gem") is { Length: > 0 } gem)
-                return new FoulbornItemCode(null, null, "normal", 1, Math.Clamp(Int("quality", 0), 0, 100), false, false, null, [], null, [])
+                return new FoulbornItemCode(null, null, "normal", 1, Math.Clamp(Int("quality", 0), 0, 100), Bool("corrupted") ?? false, false, null, [], null, [])
                     { Gem = gem, GemLevel = Math.Clamp(Int("level", 1), 1, 100) };
             if (Str("item") is { Length: > 0 } item)
                 return new FoulbornItemCode(null, null, "normal", 1, 0, false, false, null, [], null, []) { Item = item };
@@ -206,6 +207,13 @@ public sealed record FoulbornItemCode(string? Unique, string? BaseId, string Rar
     public string Write()
     {
         var o = new Dictionary<string, object?>();
+        if (Gem is not null)
+        {
+            (o["gem"], o["level"], o["quality"]) = (Gem, GemLevel, Quality);
+            if (Corrupted) o["corrupted"] = true;
+            return Prefix + JsonSerializer.Serialize(o);
+        }
+        if (Item is not null) return Prefix + JsonSerializer.Serialize(new { item = Item });
         if (Unique is not null) o["unique"] = Unique; else o["base"] = BaseId;
         o["rarity"] = Rarity;
         o["ilvl"] = ItemLevel;
