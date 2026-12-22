@@ -52,11 +52,8 @@ public sealed class FoulbornGatewayHost(Func<string, Player?> playerOf, Action<s
 
     FoulbornGameCatalog? _reported;
 
-    /// <summary>A new gem as the code has it; one with the corrupted level's experience is corrupted whatever the code says.</summary>
-    internal static Item GemOf(Item made, FoulbornItemCode code, int experience) => made with
-    {
-        GemExperience = experience, Quality = (byte)Math.Clamp(code.Quality, 0, 100), Corrupted = code.Corrupted || experience < 0,
-    };
+    /// <summary>A new gem, corrupted when the code says so; one above its cap is whatever the code says.</summary>
+    internal static Item GemOf(Item made, FoulbornItemCode code) => made with { Corrupted = made.Corrupted || code.Corrupted };
 
     public async Task<FbBuildOutcome> SimpleAsync(string connectionId, FoulbornItemCode code, CancellationToken cancellationToken)
     {
@@ -78,10 +75,9 @@ public sealed class FoulbornGatewayHost(Func<string, Player?> playerOf, Action<s
                     || x.Variant.Name.Equals(gemName + " Support", StringComparison.OrdinalIgnoreCase));
             if (found.Type is null) return new FbBuildOutcome(false, false, $"No gem \"{gemName}\".", null);
             if (!found.Type.Supported) return new FbBuildOutcome(false, false, $"{found.Variant.Name} cannot be written by the server yet.", null);
-            // The level the experience gives, up to the cap; one past the cap is the corrupted level (experience -1).
-            int level = Math.Clamp(code.GemLevel, 1, found.Gem.MaxLevel + 1);
-            int experience = level > found.Gem.MaxLevel ? -1 : found.Gem.ExperienceFor(level);
-            item = GemOf(ItemCatalog.Create(found.Type) with { GemVariant = found.Variant.Index }, code, experience);
+            // Up to level 40 (GemLevels.cs); anything past the cap is corrupted.
+            int level = Math.Clamp(code.GemLevel, 1, GemGatewayCommand.Highest(player, found.Gem, found.Variant));
+            item = GemOf(GemGatewayCommand.Make(found.Type, found.Gem, found.Variant, level, code.Quality), code);
             (type, label) = (found.Type, $"{found.Variant.Name} {level}/{code.Quality}" + (level < code.GemLevel ? $" (the highest it goes is {level})" : ""));
         }
         else

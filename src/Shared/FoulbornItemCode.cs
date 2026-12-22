@@ -22,9 +22,9 @@ public sealed record FoulbornItemCode(string? Unique, string? BaseId, string Rar
     public sealed record Mod(string Id, bool Implicit, IReadOnlyList<int> Values, bool Fractured, bool Enchant = false,
         bool Scourge = false);
 
-    /// <summary>A skill gem by name ("gem": any variant, Awakened ones included); <see cref="GemLevel"/> up to one past the
-    /// gem's cap (the cap + 1 is the corrupted level), <see cref="Quality"/> its quality; <see cref="Corrupted"/> corrupts it
-    /// at any level.</summary>
+    /// <summary>A skill gem by name ("gem": any variant, Awakened ones included); <see cref="GemLevel"/> up to 40
+    /// (past the gem's cap it is corrupted), <see cref="Quality"/> its quality; <see cref="Corrupted"/> corrupts it at any
+    /// level.</summary>
     public string? Gem { get; init; }
 
     public int GemLevel { get; init; } = 1;

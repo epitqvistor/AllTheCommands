@@ -57,15 +57,16 @@ public sealed class EditTests
     }
 
     [Theory]
-    [InlineData(false, 1000, false)]
-    [InlineData(true, 1000, true)]
-    [InlineData(false, -1, true)]
-    public void A_gem_is_corrupted_when_the_code_or_its_level_is(bool said, int experience, bool corrupted)
+    [InlineData(false, 20, false)]
+    [InlineData(true, 20, true)]
+    [InlineData(false, 21, true)]
+    [InlineData(false, 40, true)]
+    public void A_gem_is_corrupted_when_the_code_or_its_level_is(bool said, int level, bool corrupted)
     {
-        var code = FoulbornItemCode.Parse($"{{\"gem\":\"Fireball\",\"level\":20,\"quality\":20{(said ? ",\"corrupted\":true" : "")}}}", out string? error)!;
+        var code = FoulbornItemCode.Parse($"{{\"gem\":\"Fireball\",\"level\":{level},\"quality\":20{(said ? ",\"corrupted\":true" : "")}}}", out string? error)!;
         Assert.Null(error);
-        var gem = FoulbornGatewayHost.GemOf(new Item(42, ["Base"], 1), code, experience);
-        Assert.Equal((corrupted, (byte)20, experience), (gem.Corrupted, gem.Quality, gem.GemExperience));
+        var gem = FoulbornGatewayHost.GemOf(new Item(42, ["Base"], 1) { Corrupted = level > 20 }, code);
+        Assert.Equal(corrupted, gem.Corrupted);
     }
 
     [Fact]

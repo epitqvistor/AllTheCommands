@@ -36,6 +36,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
     private IDisposable? _wombgifts;
     private IDisposable? _hiveblood;
     private IDisposable? _customStatRows;
+    private IDisposable? _gems;
 
     public void Load(IModContext mod)
     {
@@ -90,6 +91,8 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
             _recipesUnlock = RecipeUnlockGatewayCommand.Register(mod.Manifest.Id, access);
             _wombgifts = BreachGiftsGatewayCommand.RegisterWombgifts(mod.Manifest.Id, access, mod.Log);
             _hiveblood = BreachGiftsGatewayCommand.RegisterHiveblood(mod.Manifest.Id, access, mod.Log);
+            // /gem and gem codes up to level 40, 100% quality (GemGatewayCommand.cs), where the player has /gem already.
+            _gems = GemGatewayCommand.Register(mod.Manifest.Id, mod.Log);
         }
 
         // The Mods rows the client half appends for stats no stock row carries (CustomStatRowsGatewayHost.cs), before the
@@ -124,6 +127,8 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         _recipesUnlock = null;
         _wombgifts?.Dispose();
         _wombgifts = null;
+        _gems?.Dispose();
+        _gems = null;
         _hiveblood?.Dispose();
         _hiveblood = null;
         _autoDoors?.Dispose();
@@ -212,6 +217,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
                 return null;
 
             IReadOnlyList<ValueOption> list = [.. values.Select(v => new ValueOption(v.Value, v.Detail ?? string.Empty))];
+            if (kind.Equals("item", StringComparison.OrdinalIgnoreCase)) list = ItemSuggestions.FindableByCommand(list);
             if (kind.ToLowerInvariant() is "item" or AllTheCommandsProtocol.UniqueJewelKind or AllTheCommandsProtocol.RadiusJewelKind)
                 list = WithLooks(list);
             _values[kind] = (now, list);
