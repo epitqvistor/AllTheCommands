@@ -94,7 +94,7 @@ public static class CommandCatalog
         },
         [AllTheCommandsProtocol.StashUpgradeCommand] = new(Custom, "Upgrade Stash Tabs")
         {
-            Description = "Turns the last opened stash tab, or all of them, into Premium or Quad; items stay. Close the stash for Quad. Cannot be undone. In chat a tab's name works too.",
+            Description = "Turns the last opened stash tab, or all, into Premium or Quad for good; items stay. For Quad, close the stash and step away first.",
             Params = [ParamSpec.RequiredChoice("Kind", "premium", "quad"), ParamSpec.OptionalChoice("Tab", "Last opened", "all")],
         },
         [AllTheCommandsProtocol.VoidstonesCommand] = new(Custom, "Give Voidstones")

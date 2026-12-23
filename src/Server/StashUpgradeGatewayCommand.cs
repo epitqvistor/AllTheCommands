@@ -7,7 +7,7 @@
 // gets the tab list again (S->C 0x136), as after a change in the tab settings.
 //
 // A quad tab is bigger, and the client keeps the size and the built page of every tab it has shown. So for quad the stash
-// has to be closed; the client's copy of those tabs is dropped (their pages detached in the list, as the Gateway does
+// has to be closed, which the Gateway knows only once the character has moved away from it; the client's copy of those tabs is dropped (their pages detached in the list, as the Gateway does
 // before a reopen, then S->C 0xc1) and it asks for them again, 24 x 24, when it shows them.
 
 using System;
@@ -25,7 +25,7 @@ using GameServer.Modding;
 
 public static class StashUpgradeGatewayCommand
 {
-    public const string Usage = "/stash_upgrade [premium | quad] [tab name | all] (dev: turn the last opened stash tab, those of a name or all of them into premium tabs, or into quad tabs with the stash closed; items kept, cannot be undone)";
+    public const string Usage = "/stash_upgrade [premium | quad] [tab name | all] (dev: turn the last opened stash tab, those of a name or all of them into premium tabs, or into quad tabs, away from the stash; items kept, cannot be undone)";
 
     public static IDisposable Register(string owner, ServerAccess access, Action<string> log) =>
         GameEvents.Command(owner, AllTheCommandsProtocol.StashUpgradeCommand, Usage, (player, args) =>
@@ -43,7 +43,7 @@ public static class StashUpgradeGatewayCommand
         }
         if (StashUpgrade.MayBeQuad(args) && player.StashOpen)
         {
-            await player.Commands!.Reply("Close the stash first: a quad tab is bigger, and an open stash would still show the old size. Nothing was changed.");
+            await player.Commands!.Reply("Close the stash and step away from it, then run the command again. Nothing was changed.");
             return;
         }
         var stash = Game.PersonalStashOf(player);
