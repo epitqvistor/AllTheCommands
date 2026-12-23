@@ -58,7 +58,7 @@ public sealed class StashUpgradeTests : IDisposable
         var binding = StashTabBinding.TryCreate(out string? error);
         Assert.Null(error);
         stash.SetLastTab(normal[1]);
-        Assert.Equal([(normal[1], "2")], binding!.Upgrade(stash, [], out _, out _));
+        Assert.Equal([(normal[1], "2")], binding!.Upgrade(stash, ["2"], out _, out _));
         Assert.Equal(["1", "3", "4"], binding.Upgrade(stash, ["all"], out _, out _).Select(t => t.Name));
         Assert.Empty(binding.Upgrade(stash, ["all"], out _, out string? why));
         Assert.NotNull(why);

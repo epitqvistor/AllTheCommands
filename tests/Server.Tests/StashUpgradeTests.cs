@@ -11,33 +11,41 @@ public sealed class StashUpgradeTests
         new("my loot", 0, true), new("gone", 0, false), new("Folder", 16, true),
     ];
 
-    static IReadOnlyList<int> Select(int open, out string? why, params string[] args) =>
-        StashUpgrade.Select(Tabs, open, StashUpgrade.Parse(args, Tabs), out why);
+    static IReadOnlyList<int> Select(out string? why, params string[] args) =>
+        StashUpgrade.Select(Tabs, StashUpgrade.Parse(args, Tabs), out why);
 
     [Fact]
     public void All_takes_every_shown_normal_tab()
     {
-        Assert.Equal([0, 1, 4], Select(2, out string? why, "ALL"));
+        Assert.Equal([0, 1, 4], Select(out string? why, "ALL"));
         Assert.Null(why);
     }
 
     [Fact]
-    public void No_argument_takes_the_open_tab() => Assert.Equal([1], Select(1, out _));
+    public void The_pick_list_has_all_and_each_name_that_can_be_upgraded() =>
+        Assert.Equal([("all", "every tab that can be upgraded"), ("1", "normal"), ("My Loot", "2 normal tabs"), ("Premium", "premium")], StashUpgrade.Choices(Tabs));
 
     [Fact]
-    public void A_name_with_spaces_takes_every_normal_tab_of_it() => Assert.Equal([1, 4], Select(0, out _, "My", "Loot"));
+    public void A_name_with_double_spaces_is_found()
+    {
+        StashUpgrade.Tab[] tabs = [new(" My  Loot ", 0, true)];
+        Assert.Equal("My Loot", StashUpgrade.Choices(tabs)[1].Value);
+        Assert.Equal([0], StashUpgrade.Select(tabs, StashUpgrade.Parse(["my", "loot"], tabs), out _));
+    }
+
+    [Fact]
+    public void A_name_with_spaces_takes_every_normal_tab_of_it() => Assert.Equal([1, 4], Select(out _, "My", "Loot"));
 
     [Theory]
-    [InlineData(2, "Premium\" is not a normal tab")]
-    [InlineData(2, "is not a normal tab", "premium")]
-    [InlineData(0, "No stash tab is called \"nope\"", "nope")]
-    [InlineData(0, "No stash tab is called \"gone\"", "gone")]
-    [InlineData(5, "Open the stash tab")]
-    [InlineData(99, "Open the stash tab")]
-    [InlineData(0, "is not a normal or premium tab", "quad", "Quad")]
-    public void Says_why_nothing_is_upgraded(int open, string expected, params string[] args)
+    [InlineData("Premium\" is not a normal tab", "premium", "Premium")]
+    [InlineData("/stash_upgrade premium <tab name | all>")]
+    [InlineData("/stash_upgrade quad <tab name | all>", "quad")]
+    [InlineData("No stash tab is called \"nope\"", "nope")]
+    [InlineData("No stash tab is called \"gone\"", "gone")]
+    [InlineData("is not a normal or premium tab", "quad", "Quad")]
+    public void Says_why_nothing_is_upgraded(string expected, params string[] args)
     {
-        Assert.Empty(Select(open, out string? why, args));
+        Assert.Empty(Select(out string? why, args));
         Assert.Contains(expected, why);
     }
 
@@ -45,16 +53,16 @@ public sealed class StashUpgradeTests
     public void All_with_no_normal_tab_left_says_so()
     {
         StashUpgrade.Tab[] tabs = [new("Premium", 1, true)];
-        Assert.Empty(StashUpgrade.Select(tabs, 0, StashUpgrade.Parse(["all"], tabs), out string? why));
+        Assert.Empty(StashUpgrade.Select(tabs, StashUpgrade.Parse(["all"], tabs), out string? why));
         Assert.Contains("no normal tab left", why);
     }
 
     [Fact]
     public void Quad_takes_normal_and_premium_tabs()
     {
-        Assert.Equal([0, 1, 2, 4], Select(0, out _, "quad", "all"));
-        Assert.Equal([2], Select(2, out _, "Quad"));
-        Assert.Equal([1, 4], Select(0, out _, "quad", "my", "loot"));
+        Assert.Equal([0, 1, 2, 4], Select(out _, "quad", "all"));
+        Assert.Equal([2], Select(out _, "Quad", "Premium"));
+        Assert.Equal([1, 4], Select(out _, "quad", "my", "loot"));
         Assert.True(StashUpgrade.MayBeQuad(["QUAD"]));
         Assert.False(StashUpgrade.MayBeQuad([]));
     }

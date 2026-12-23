@@ -18,6 +18,9 @@ public interface ICommandHost
 
     /// <summary>Every completion value of an argument kind, or null for a kind the server does not know.</summary>
     IEnumerable<ValueOption>? GetValues(string kind);
+
+    /// <summary>The same for a kind whose values are the player's own (their stash tabs).</summary>
+    IEnumerable<ValueOption>? GetValues(string connectionId, string kind) => GetValues(kind);
 }
 
 /// <summary>What one command run did.</summary>

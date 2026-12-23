@@ -6,12 +6,14 @@
 // under the stash's own lock and saves it with the stash's own Persist, as AccountStash.SetPublic does. The client then
 // gets the tab list again (S->C 0x136), as after a change in the tab settings.
 //
-// A quad tab is bigger, and the client keeps the size and the built page of every tab it has shown. So for quad the stash
-// has to be closed, which the Gateway knows only once the character has moved away from it; the client's copy of those tabs is dropped (their pages detached in the list, as the Gateway does
-// before a reopen, then S->C 0xc1) and it asks for them again, 24 x 24, when it shows them.
+// A quad tab is bigger, and the client keeps the size and the built page of every tab it has shown. So a quad upgrade
+// waits until the stash is closed, which the Gateway knows only once the character has moved away from it. Then the
+// client's copy of those tabs is dropped (their pages detached in the list, as the Gateway does before a reopen, then
+// S->C 0xc1) and it asks for them again, 24 x 24, when it shows them.
 
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -25,13 +27,39 @@ using GameServer.Modding;
 
 public static class StashUpgradeGatewayCommand
 {
-    public const string Usage = "/stash_upgrade [premium | quad] [tab name | all] (dev: turn the last opened stash tab, those of a name or all of them into premium tabs, or into quad tabs, away from the stash; items kept, cannot be undone)";
+    public const string Usage = "/stash_upgrade [premium | quad] [tab name | all] (dev: turn the stash tabs of a name, or all of them, into premium or quad tabs; quad waits until you step away from the stash; items kept, cannot be undone)";
 
-    public static IDisposable Register(string owner, ServerAccess access, Action<string> log) =>
+    /// <summary>Quad upgrades waiting for the stash to close, by player: one each, the last asked for.</summary>
+    private static readonly ConcurrentDictionary<Player, IReadOnlyList<string>> Waiting = new();
+
+    public static IDisposable Register(string owner, ServerAccess access, Action<string> log) => new Hooks(
         GameEvents.Command(owner, AllTheCommandsProtocol.StashUpgradeCommand, Usage, (player, args) =>
             access.Refusal(() => Program.Commands(player).Usages.Select(c => c.Name), Handler.StashUpgrade) is { } refusal
                 ? player.Commands!.Reply(refusal)
-                : UpgradeAsync(player, args, log));
+                : UpgradeAsync(player, args, log)),
+        GameEvents.AreaTick.Add(owner, GameEvents.Always((player, _) =>
+            Waiting.IsEmpty || player.StashOpen || !Waiting.TryRemove(player, out var args) ? Task.CompletedTask
+                : FinishAsync(player, args, log))),
+        // The next area sends the stash anew, so only the save is changed here.
+        GameEvents.PlayerLeaving.Add(owner, (player, _) =>
+        {
+            if (Waiting.TryRemove(player, out var args) && StashTabBinding.TryCreate(out string? _) is { } binding)
+                binding.Upgrade(Game.PersonalStashOf(player), args, out byte _, out string? _);
+            return Task.CompletedTask;
+        }));
+
+    private sealed class Hooks(params IDisposable[] hooks) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (var hook in hooks) hook.Dispose();
+            Waiting.Clear();
+        }
+    }
+
+    /// <summary>The window's pick list of this player's tabs.</summary>
+    public static IReadOnlyList<(string Value, string Detail)> Choices(Player player) =>
+        StashTabBinding.TryCreate(out _) is { } binding ? StashUpgrade.Choices(binding.Tabs(Game.PersonalStashOf(player))) : [];
 
     private static async Task UpgradeAsync(Player player, IReadOnlyList<string> args, Action<string> log)
     {
@@ -41,21 +69,45 @@ public static class StashUpgradeGatewayCommand
             await player.Commands!.Reply($"Stash tabs cannot be upgraded on this server version: {error}.");
             return;
         }
+        Waiting.TryRemove(player, out _);
+        var stash = Game.PersonalStashOf(player);
         if (StashUpgrade.MayBeQuad(args) && player.StashOpen)
         {
-            await player.Commands!.Reply("Close the stash and step away from it, then run the command again. Nothing was changed.");
-            return;
+            var before = binding.Tabs(stash);
+            var target = StashUpgrade.Parse(args, before);
+            var chosen = StashUpgrade.Select(before, target, out string? not);
+            if (chosen.Count == 0) { await player.Commands!.Reply(not!); return; }
+            if (target.Type == StashUpgrade.Quad)
+            {
+                Waiting[player] = [.. args];
+                await player.Commands!.Reply($"Close the stash and step away from it: {List([.. chosen.Select(i => before[i].Name)])} will become quad then.");
+                return;
+            }
         }
+        await player.Commands!.Reply(await RunAsync(player, binding, args, log));
+    }
+
+    private static async Task FinishAsync(Player player, IReadOnlyList<string> args, Action<string> log)
+    {
+        if (StashTabBinding.TryCreate(out _) is not { } binding) return;
+        await Program.Send(player, InstanceChat.ChatLine(await RunAsync(player, binding, args, log)), "0x0017 /stash_upgrade done after the stash closed");
+    }
+
+    /// <summary>Upgrades the tabs and shows them to the client; what to tell the player.</summary>
+    private static async Task<string> RunAsync(Player player, StashTabBinding binding, IReadOnlyList<string> args, Action<string> log)
+    {
         var stash = Game.PersonalStashOf(player);
         var tabs = binding.Upgrade(stash, args, out byte type, out string? why);
-        if (tabs.Count == 0) { await player.Commands!.Reply(why!); return; }
+        if (tabs.Count == 0) return why!;
         string kind = StashUpgrade.KindName(type);
         log($"/stash_upgrade: {tabs.Count} {kind} tab(s) for {player.Character.Name}");
         if (type == StashUpgrade.Quad) await SendResizedAsync(player, stash, [.. tabs.Select(t => t.Index)]);
         else await Game.SendTabListAgain(player, InstanceStash.Personal);
-        string list = string.Join(", ", tabs.Take(10).Select(t => $"\"{t.Name}\"")) + (tabs.Count > 10 ? $" and {tabs.Count - 10} more" : "");
-        await player.Commands!.Reply($"{tabs.Count} tab(s) are {kind} now: {list}. If the stash still shows them as before, change area.");
+        return $"{tabs.Count} tab(s) are {kind} now: {List([.. tabs.Select(t => t.Name)])}. If the stash still shows them as before, change area.";
     }
+
+    private static string List(IReadOnlyList<string> names) =>
+        string.Join(", ", names.Take(10).Select(n => $"\"{n}\"")) + (names.Count > 10 ? $" and {names.Count - 10} more" : "");
 
     /// <summary>The tab list with these tabs' pages detached, and their old inventories gone from the client.</summary>
     private static async Task SendResizedAsync(Player player, AccountStash stash, HashSet<int> resized)
@@ -114,6 +166,12 @@ public sealed class StashTabBinding
         }
     }
 
+    /// <summary>The tabs of the stash, as the rules see them.</summary>
+    public IReadOnlyList<StashUpgrade.Tab> Tabs(AccountStash stash)
+    {
+        lock ((Lock)_lock.GetValue(stash)!) return Read((IList)_tabs.GetValue(stash)!);
+    }
+
     /// <summary>Changes the type of the asked tabs and saves the stash; the tabs, or none and why.</summary>
     public IReadOnlyList<(int Index, string Name)> Upgrade(AccountStash stash, IReadOnlyList<string> args, out byte type, out string? why)
     {
@@ -124,7 +182,7 @@ public sealed class StashTabBinding
             var before = Read(tabs);
             var target = StashUpgrade.Parse(args, before);
             type = target.Type;
-            foreach (int i in StashUpgrade.Select(before, stash.LastTab, target, out why))
+            foreach (int i in StashUpgrade.Select(before, target, out why))
             {
                 var saved = (AccountStash.SavedTab)_saved.GetValue(tabs[i])!;
                 _saved.SetValue(tabs[i], saved with { Type = type });

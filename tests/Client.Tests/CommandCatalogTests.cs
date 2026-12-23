@@ -104,14 +104,16 @@ public sealed partial class CommandCatalogTests
     }
 
     [Fact]
-    public void Stash_upgrade_takes_a_kind_and_the_last_opened_tab_or_all()
+    public void Stash_upgrade_takes_a_kind_and_a_tab_from_the_list()
     {
         var entry = CommandCatalog.Describe(new CommandInfo(AllTheCommandsProtocol.StashUpgradeCommand, "/stash_upgrade", []));
         Assert.Equal("Upgrade Stash Tabs", entry.Title);
         Assert.Equal(CommandCatalog.Custom, entry.Category);
         Assert.Equal(2, entry.Params.Count);
         Assert.Equal(["premium", "quad"], entry.Params[0].Choices.Select(o => o.Token));
-        Assert.Equal(["", "all"], entry.Params[1].Choices.Select(o => o.Token));
+        Assert.Equal(AllTheCommandsProtocol.StashTabKind, entry.Params[1].LookupKind);
+        Assert.False(entry.Params[1].Optional);
+        Assert.Equal("quad My Loot", CommandLineBuilder.Build(entry, ["quad", "My Loot"]).Arguments);
     }
 
     [Fact]

@@ -211,6 +211,10 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
                 return new CommandRunResult(handled, [.. replies]);
         }
 
+        public IEnumerable<ValueOption>? GetValues(string connectionId, string kind) =>
+            !kind.Equals(AllTheCommandsProtocol.StashTabKind, StringComparison.OrdinalIgnoreCase) ? GetValues(kind)
+                : PlayerOf(connectionId) is { } player ? StashUpgradeGatewayCommand.Choices(player).Select(c => new ValueOption(c.Value, c.Detail)) : null;
+
         public IEnumerable<ValueOption>? GetValues(string kind)
         {
             DateTime now = DateTime.UtcNow;
