@@ -58,29 +58,42 @@ public sealed class StashUpgradeTests : IDisposable
         var binding = StashTabBinding.TryCreate(out string? error);
         Assert.Null(error);
         stash.SetLastTab(normal[1]);
-        Assert.Equal(["2"], binding!.Upgrade(stash, StashUpgrade.Parse([]), out _));
-        Assert.Equal(["1", "3", "4"], binding.Upgrade(stash, StashUpgrade.Parse(["all"]), out _));
-        Assert.Empty(binding.Upgrade(stash, StashUpgrade.Parse(["all"]), out string? why));
+        Assert.Equal([(normal[1], "2")], binding!.Upgrade(stash, [], out _, out _));
+        Assert.Equal(["1", "3", "4"], binding.Upgrade(stash, ["all"], out _, out _).Select(t => t.Name));
+        Assert.Empty(binding.Upgrade(stash, ["all"], out _, out string? why));
         Assert.NotNull(why);
-        Check(stash);
+        Assert.True(stash.Rename(normal[0], "1"));   // the server's own test for premium
+        Check(stash, 1);
+        Restart(1);
+
+        // Premium to quad: the item stays, and the new cells take one.
+        Assert.Equal([(normal[1], "2")], binding.Upgrade(stash, ["quad", "2"], out byte type, out _));
+        Assert.Equal(7, type);
+        var slot = stash.Inventory(normal[1]).Slot;
+        Assert.Equal((24, 24), ((int)slot.Width, (int)slot.Height));
+        Assert.True(stash.IsFree(normal[1], 23, 23, item, ShapeOf));
+        Check(stash, 7);
+        Restart(7);
 
         // Loaded again as after a restart, twice: no new normal tabs beside the upgraded ones.
-        for (int i = 0; i < 2; i++)
+        void Restart(byte second)
         {
-            AccountStash.Forget(account);
-            Saves.Open(Path.Combine(_folder, "characters.db"));
-            stash = AccountStash.For(account, catalog);
-            Check(stash);
+            for (int i = 0; i < 2; i++)
+            {
+                AccountStash.Forget(account);
+                Saves.Open(Path.Combine(_folder, "characters.db"));
+                stash = AccountStash.For(account, catalog);
+                Check(stash, second);
+            }
         }
 
-        void Check(AccountStash s)
+        void Check(AccountStash s, byte second)
         {
             Assert.Equal(count, s.VisibleCount);
-            Assert.All(normal, i => Assert.Equal((byte?)1, s.TabType(i)));
+            Assert.All(normal, i => Assert.Equal(i == normal[1] ? second : (byte)1, s.TabType(i)));
             Assert.Equal(["1", "2", "3", "4"], normal.Select(s.NameOf));
             var held = Assert.Single(s.Inventory(normal[1]).Items);
             Assert.Equal((11, 11, item.TypeHash), ((int)held.X, (int)held.Y, held.Item.TypeHash));
-            Assert.True(s.Rename(normal[0], "1"));   // the server's own test for premium
         }
     }
 }

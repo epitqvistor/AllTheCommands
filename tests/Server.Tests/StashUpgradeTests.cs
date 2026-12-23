@@ -12,7 +12,7 @@ public sealed class StashUpgradeTests
     ];
 
     static IReadOnlyList<int> Select(int open, out string? why, params string[] args) =>
-        StashUpgrade.Select(Tabs, open, StashUpgrade.Parse(args), out why);
+        StashUpgrade.Select(Tabs, open, StashUpgrade.Parse(args, Tabs), out why);
 
     [Fact]
     public void All_takes_every_shown_normal_tab()
@@ -29,11 +29,12 @@ public sealed class StashUpgradeTests
 
     [Theory]
     [InlineData(2, "Premium\" is not a normal tab")]
-    [InlineData(0, "is not a normal tab", "quad")]
+    [InlineData(2, "is not a normal tab", "premium")]
     [InlineData(0, "No stash tab is called \"nope\"", "nope")]
     [InlineData(0, "No stash tab is called \"gone\"", "gone")]
     [InlineData(5, "Open the stash tab")]
     [InlineData(99, "Open the stash tab")]
+    [InlineData(0, "is not a normal or premium tab", "quad", "Quad")]
     public void Says_why_nothing_is_upgraded(int open, string expected, params string[] args)
     {
         Assert.Empty(Select(open, out string? why, args));
@@ -43,8 +44,29 @@ public sealed class StashUpgradeTests
     [Fact]
     public void All_with_no_normal_tab_left_says_so()
     {
-        Assert.Empty(StashUpgrade.Select([new("Premium", 1, true)], 0, StashUpgrade.Parse(["all"]), out string? why));
+        StashUpgrade.Tab[] tabs = [new("Premium", 1, true)];
+        Assert.Empty(StashUpgrade.Select(tabs, 0, StashUpgrade.Parse(["all"], tabs), out string? why));
         Assert.Contains("no normal tab left", why);
+    }
+
+    [Fact]
+    public void Quad_takes_normal_and_premium_tabs()
+    {
+        Assert.Equal([0, 1, 2, 4], Select(0, out _, "quad", "all"));
+        Assert.Equal([2], Select(2, out _, "Quad"));
+        Assert.Equal([1, 4], Select(0, out _, "quad", "my", "loot"));
+        Assert.True(StashUpgrade.MayBeQuad(["QUAD"]));
+        Assert.False(StashUpgrade.MayBeQuad([]));
+    }
+
+    [Fact]
+    public void A_whole_tab_name_is_not_read_as_a_kind_and_a_name()
+    {
+        StashUpgrade.Tab[] tabs = [new("1", 0, true), new("Premium 1", 1, true), new("Quad 1", 7, true)];
+        Assert.Equal(new(1, false, "Premium 1"), StashUpgrade.Parse(["Premium", "1"], tabs));
+        Assert.Equal(new(7, false, "Premium 1"), StashUpgrade.Parse(["quad", "Premium", "1"], tabs));
+        Assert.Equal(new(7, false, "2"), StashUpgrade.Parse(["quad", "2"], tabs));
+        Assert.Equal(new(1, true, null), StashUpgrade.Parse(["premium", "all"], tabs));
     }
 
     /// <summary>A removed normal tab counts, as it does for the server.</summary>
