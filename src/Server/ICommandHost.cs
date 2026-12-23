@@ -12,6 +12,9 @@ public interface ICommandHost
     /// mod's, as a typed command finds them; null with an error when the player is not there.</summary>
     (IReadOnlyList<CommandInfo>? Commands, string? Error) GetCommands(string connectionId);
 
+    /// <summary>The mod that added each command, by command name ignoring case; a command of the Gateway or a module has none.</summary>
+    IReadOnlyDictionary<string, CommandMod> GetMods(string connectionId) => new Dictionary<string, CommandMod>();
+
     /// <summary>Runs one chat command line for the player on this connection, as if typed in chat, and returns the
     /// lines it replied with. Throws <see cref="InvalidOperationException"/> when the player is gone.</summary>
     Task<CommandRunResult> RunAsync(string connectionId, string commandLine, CancellationToken cancellationToken);

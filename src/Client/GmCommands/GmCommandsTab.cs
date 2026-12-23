@@ -227,13 +227,19 @@ public sealed class GmCommandsTab : ITabPage
         _categories = [AllCategories, .. _entries.Select(e => e.Category).Distinct().OrderBy(CommandCatalog.CategoryIndex)];
         _categoryIndex = Math.Max(0, _categories.IndexOf(previous));
         ShowCategories();
+        // The tab opens with the last catalog; the server's answer can lack a mod turned off since.
+        if (IsGone(_selected, _entries))
+        {
+            _selected = null;
+            _detail?.ShowEntry(null);
+        }
 
         _main.SetStatus($"{_entries.Count} commands from GM Commands", Theme.TextMuted);
         CommandEntry? reopen = null;
         if (_restorePending)
         {
             _restorePending = false;
-            reopen = _entries.FirstOrDefault(e => e.Name == _keptCommand);
+            reopen = _entries.FirstOrDefault(e => e.Key == _keptCommand);
             if (reopen is not null) _selected = reopen;
         }
         Refilter();
@@ -276,10 +282,10 @@ public sealed class GmCommandsTab : ITabPage
                     Note: row.Open ? null : $"{row.CommandCount} hidden"));
                 continue;
             }
-            if (entry.Name == _selected?.Name)
+            if (entry.Key == _selected?.Key)
                 selectRow = rows.Count;
             rows.Add(new ListRow(entry.Title, entry.Destructive ? Theme.Warning : Theme.Text,
-                Tooltip: () => Tooltip(entry), Note: "/" + entry.Name));
+                Tooltip: () => Tooltip(entry), Note: entry.Mod.Length > 0 ? entry.Mod : entry.Note));
         }
 
         if (rows.Count == 0)
@@ -323,6 +329,10 @@ public sealed class GmCommandsTab : ITabPage
         _detail?.ShowEntry(entry);
         CloseCategories();
     }
+
+    /// <summary>Whether the open command is missing from a new catalog: its mod was turned off.</summary>
+    public static bool IsGone(CommandEntry? open, IReadOnlyList<CommandEntry> entries) =>
+        open is not null && entries.All(e => e.Key != open.Key);
 
     private string CurrentCategory => _categoryIndex >= 0 && _categoryIndex < _categories.Count
         ? _categories[_categoryIndex]
@@ -393,7 +403,7 @@ public sealed class GmCommandsTab : ITabPage
         {
             _keptSearch = _searchSeen.Trim();
             _keptCategory = CurrentCategory;
-            _keptCommand = _selected?.Name;
+            _keptCommand = _selected?.Key;
             _keptValues = _detail?.Values() ?? [];
         }
         _client.CatalogReceived -= OnCatalog;

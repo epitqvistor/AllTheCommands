@@ -51,7 +51,7 @@ public static class UsageText
     /// written from the parameters (<c>/item &lt;item&gt; [count]</c>).</summary>
     public static string Shown(CommandEntry entry, int chars) =>
         entry.ShortUsage.Length <= chars || entry.Params.Count == 0 ? entry.ShortUsage
-        : string.Join(' ', [$"/{entry.Name}", .. entry.Params.Select(p => p.Label.ToLowerInvariant()).Zip(entry.Params,
+        : string.Join(' ', [$"/{entry.Name}", .. entry.Fixed.Length > 0 ? new[] { entry.Fixed } : [], .. entry.Params.Select(p => p.Label.ToLowerInvariant()).Zip(entry.Params,
             (label, p) => p.Optional ? $"[{label}]" : $"<{label}>")]);
 
     /// <summary>The usage without its " (explanation)".</summary>

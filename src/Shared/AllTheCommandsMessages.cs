@@ -88,7 +88,14 @@ public static class AllTheCommandsProtocol
 /// <param name="Name">Command name without the slash (for example <c>item</c>).</param>
 /// <param name="Usage">The full usage line the command registered (<c>/item &lt;name&gt; [count] … (explanation)</c>).</param>
 /// <param name="ArgumentKinds">What each leading argument names (<c>item</c>, <c>monster</c>, <c>area</c>, <c>gem</c>, <c>stat</c>, <c>npc</c>, <c>quest_flag</c>).</param>
-public sealed record CommandInfo(string Name, string Usage, IReadOnlyList<string> ArgumentKinds);
+public sealed record CommandInfo(string Name, string Usage, IReadOnlyList<string> ArgumentKinds)
+{
+    /// <summary>The id of the mod that added the command; empty for the Gateway's and the modules' own.</summary>
+    public string ModId { get; init; } = string.Empty;
+
+    /// <summary>That mod's display name, or empty.</summary>
+    public string ModName { get; init; } = string.Empty;
+}
 
 /// <summary>C→S: asks for every chat command the player can run (the Gateway's, the modules' and the mods').</summary>
 public sealed record CatalogRequest(int RequestId);

@@ -67,6 +67,9 @@ In game, open the window from the HUD menu (**All The Commands** row) or with it
 
 - The command list comes from the server: every chat command the character can type, from the `gm-commands` mod, the server's own modules (Atlas, Pantheon, Tattoos, Delve, vendors, the player commands such as `/played`), the Gateway's (`/mod`, `/reload` ...) and other mods (State Control, Zoom, PoB, Expanded Currencies, LE.trade, Vaalforged Scarabs). Clicking runs a command the same way as typing it in chat, and the reply shows in the window, in chat and as a notification.
 - **Custom commands**, the first section, holds the commands this mod itself adds: `/atlas_all`, `/auto_doors`, `/shroud_walker`, `/waypoints_reset`, `/quests_reset`, `/recipes_unlock`, `/wombgifts`, `/hiveblood`, `/stash_upgrade` and `/voidstones`, and `/alllabs` where the All Labyrinths script mod is installed.
+- **Mods**, near the end, holds every command another mod adds that is not described here (2.20.0), with the mod's name on the row. The search finds them by that name too. A mod installed later appears by itself; one that is off has no commands to list.
+  - Each form in the usage line a mod registered gets a row: Exciting Items' `/exciting ... | /exciting next implicit [1-3] | empowered | extra | all` gives **Exciting**, **Exciting Next Implicit** (with a box for 1-3), **Exciting Next Empowered** and so on.
+  - A usage line is written for people, so it can be misread. A command with several forms, a choice, a number or fixed words therefore also has an **own arguments** row that sends whatever you type.
 - Commands are listed under their categories, with search, a category filter and hover tooltips. A click on a category closes or opens it.
 - Three columns: the commands, the chosen command, and the suggestions for its parameter. A command without suggestions shows Quick access there: your own list. **Add to Quick access** on an open command puts it there, **Remove from Quick access** takes it out; a click opens a command, it does not run it. The list is kept in `%LOCALAPPDATA%\LocalExile\all-the-commands\quick-access.json`.
 - Item suggestions (2.4.0) show the item's inventory art, with uniques in their own colour, and can be narrowed to uniques or base items.
@@ -83,7 +86,7 @@ In game, open the window from the HUD menu (**All The Commands** row) or with it
 - **Give Hiveblood** (`/hiveblood [amount | max]`, 2.16.0): adds Hiveblood through the Breach module, saved for the account in the league and never past its capacity (100,000); with no amount it fills it to the top.
 - **Upgrade Stash Tabs** (`/stash_upgrade [premium | quad] [tab name | all]`, 2.19.0): turns the tabs of a name in the personal stash, or all of them, into premium tabs (the default; from normal ones), which can be renamed, recoloured and made public, or into quad tabs (from normal and premium ones; near an open stash it waits until you step away). Name, colour, place and items stay, in a quad tab in its top left quarter; other tab kinds are left alone. It cannot be undone.
 - Destructive commands (passive reset, kill, despawn, etc.) need a second click.
-- How commands look and what parameters they take is described in [CommandCatalog.cs](src/Client/GmCommands/CommandCatalog.cs). A command missing from it still shows up, under "Other".
+- How commands look and what parameters they take is described in [CommandCatalog.cs](src/Client/GmCommands/CommandCatalog.cs). A command missing from it still shows up, under "Mods" or, when no other mod added it, "Other".
 
 ## Item Creator tab
 

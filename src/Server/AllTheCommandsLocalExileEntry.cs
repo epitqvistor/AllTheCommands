@@ -172,6 +172,49 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
                 .Select(c => new CommandInfo(c.Name, c.Usage, c.Arguments ?? []))], null);
         }
 
+        public IReadOnlyDictionary<string, CommandMod> GetMods(string connectionId)
+        {
+            var mods = new Dictionary<string, CommandMod>(StringComparer.OrdinalIgnoreCase);
+            if (PlayerOf(connectionId) is not { } player) return mods;
+
+            // The subscribers run one by one on a table of their own, as GameEvents.RunCommandsBuilding does: what is new
+            // after one is its. No handler runs.
+            var table = new ChatCommands { Send = (_, _) => Task.CompletedTask, Reply = _ => Task.CompletedTask };
+            var steps = new List<(string Owner, IReadOnlyDictionary<string, string> After)>();
+            foreach (var (owner, run) in GameEvents.CommandsBuilding.Subscribers(player))
+            {
+                table = run(table, player);
+                steps.Add((owner, UsagesOf(table)));
+            }
+
+            // Only mods: a module's commands are the server's own. (ModHost.LoadedModContent is newer than 0.7.3-beta.)
+            var names = Program.ServerMods.Mods().Where(m => m.Error is null).GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => ModName(g.First().Id, System.IO.Path.Combine(Program.ServerMods.Folder, g.First().Id)),
+                    StringComparer.OrdinalIgnoreCase);
+            foreach (var (command, owner) in CommandOwners.Of(steps, UsagesOf(Program.Commands(player))))
+                if (names.TryGetValue(owner, out string? name)) mods[command] = new CommandMod(owner, name);
+            return mods;
+        }
+
+        private static IReadOnlyDictionary<string, string> UsagesOf(ChatCommands table) =>
+            table.Usages.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Usage, StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The name in the mod's mod.json, or its id.</summary>
+        private static string ModName(string id, string directory)
+        {
+            try
+            {
+                using var manifest = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(directory, ModHost.ManifestFile)));
+                return manifest.RootElement.TryGetProperty("name", out var name) && name.GetString() is { } text && !string.IsNullOrWhiteSpace(text)
+                    ? text.Trim() : id;
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+            {
+                return id;
+            }
+        }
+
         public async Task<CommandRunResult> RunAsync(string connectionId, string commandLine, CancellationToken cancellationToken)
         {
             if (PlayerOf(connectionId) is not { } player)

@@ -66,6 +66,7 @@ public static class CommandLineBuilder
         if (entry.Validate?.Invoke([.. values.Select(Normalize)]) is { } error)
             return (null, error);
 
+        if (entry.Fixed.Length > 0) tokens.Insert(0, new UsagePart(entry.Fixed, UsagePartKind.Command));
         return (tokens, null);
     }
 
