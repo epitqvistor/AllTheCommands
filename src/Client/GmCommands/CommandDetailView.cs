@@ -290,7 +290,7 @@ public sealed class CommandDetailView : IDisposable
             return;
         }
 
-        ShowCategory(entry.Category);
+        ShowCategory(entry.Mod.Length > 0 ? $"{entry.Category}: {entry.Mod}" : entry.Category);
         _title.Text = TextFit.Fit(entry.Title, TextWidth, 24f);
         ShowUsage(UsageText.Shown(entry, TextFit.Chars(TextWidth - 60f, TextFit.Normal)));
         SetDescription(entry.Description);
@@ -394,7 +394,7 @@ public sealed class CommandDetailView : IDisposable
     private void ShowQuick()
     {
         _quickToggle.Visible = _entry is not null;
-        _quickToggleLabel.Text = _entry is { } open && Quick.Has(open.Name) ? "Remove from Quick access" : "Add to Quick access";
+        _quickToggleLabel.Text = _entry is { } open && Quick.Has(open.Key) ? "Remove from Quick access" : "Add to Quick access";
         _quickRows = Quick.Of(_commands);
         foreach (ILabel line in _quickEmpty) line.Visible = Quick.Names.Count == 0;
         _quick.SetRows([.. _quickRows.Select(entry => new ListRow(entry.Title, entry.Destructive ? Theme.Warning : Theme.Text,
@@ -402,17 +402,17 @@ public sealed class CommandDetailView : IDisposable
                 [.. UsageText.Wrap(entry.Description, 56, 4).Select(l => new TooltipLine(l, Theme.Text)),
                     new TooltipLine(entry.ShortUsage, Theme.TextMuted)],
                 titleColor: Theme.Gold),
-            Note: "/" + entry.Name))], _quickRows.ToList().FindIndex(e => e.Name == _entry?.Name));
+            Note: entry.Note))], _quickRows.ToList().FindIndex(e => e.Key == _entry?.Key));
     }
 
     /// <summary>Puts the open command in Quick access, or takes it out.</summary>
     private void ToggleQuick()
     {
         if (_entry is not { } entry) return;
-        bool saved = Quick.Toggle(entry.Name);
+        bool saved = Quick.Toggle(entry.Key);
         ShowQuick();
         if (!saved) _main.SetStatus(Quick.LastError ?? "Quick access could not be saved.", Theme.Error);
-        else _main.SetStatus(Quick.Has(entry.Name) ? $"{entry.Title} is in Quick access." : $"{entry.Title} is no longer in Quick access.");
+        else _main.SetStatus(Quick.Has(entry.Key) ? $"{entry.Title} is in Quick access." : $"{entry.Title} is no longer in Quick access.");
     }
 
     /// <summary>Opens the quick list's clicked command. It is not run.</summary>
@@ -1031,11 +1031,13 @@ public sealed class CommandDetailView : IDisposable
         Arrange();
         int editable = response.Mods.Count(m => Editable(m.Values).Count > 0 || m.Options is not null);
         string more = response.Mods.Count > RollRows ? $", {response.Mods.Count - RollRows} more at max" : string.Empty;
+        // A value that does not start at its maximum (Split Personality's typed ones) starts at the game's own.
+        string empty = response.Mods.Any(m => m.Values.Any(v => v.Value != v.Max)) ? "default" : "max";
         _rollsCaption.Text = TextFit.Fit(editable == 0
             ? "Rolls - all fixed"
             : response.Mods.Any(m => m.Options is not null)
-                ? $"Rolls - pick affix, empty = max{more}"
-                : $"Rolls - empty box = max{more}", RollFullWidth, TextFit.SmallCaps);
+                ? $"Rolls - pick affix, empty = {empty}{more}"
+                : $"Rolls - empty box = {empty}{more}", RollFullWidth, TextFit.SmallCaps);
         _rollsCaption.ForegroundColor = Theme.Heading;
 
         for (int i = 0; i < RollRows && i < response.Mods.Count; i++)

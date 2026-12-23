@@ -22,6 +22,9 @@ public sealed class ServerModTests
 
         public bool HasItem { get; set; } = true;
         public bool Throws { get; set; }
+        public Func<IReadOnlyDictionary<string, CommandMod>> Mods { get; set; } = () => new Dictionary<string, CommandMod>();
+
+        public IReadOnlyDictionary<string, CommandMod> GetMods(string connectionId) => Mods();
 
         // The Gateway's own, the modules' (Atlas) and the mods' (gm-commands, this mod), with one name registered twice.
         public (IReadOnlyList<CommandInfo>? Commands, string? Error) GetCommands(string connectionId) =>
@@ -51,6 +54,29 @@ public sealed class ServerModTests
     {
         var host = new FakeHost();
         return (new AllTheCommandsServerMod(new ClientBridgeHost(new NullSink()), host), host);
+    }
+
+    [Fact]
+    public void The_catalog_names_the_mod_of_a_command()
+    {
+        var (mod, host) = Create();
+        host.Mods = () => new Dictionary<string, CommandMod> { ["heal"] = new("m", "My Mod") };
+        CatalogResponse r = mod.BuildCatalog("c1", 1);
+        CommandInfo heal = Assert.Single(r.Commands, c => c.Name == "heal"), reload = Assert.Single(r.Commands, c => c.Name == "reload");
+        Assert.Equal(("m", "My Mod"), (heal.ModId, heal.ModName));
+        Assert.Equal(("", ""), (reload.ModId, reload.ModName));
+    }
+
+    [Fact]
+    public void The_catalog_survives_a_failing_mod_lookup()
+    {
+        var host = new FakeHost { Mods = () => throw new InvalidOperationException("broken") };
+        var log = new List<string>();
+        CatalogResponse r = new AllTheCommandsServerMod(new ClientBridgeHost(new NullSink()), host, log.Add).BuildCatalog("c1", 1);
+        Assert.True(r.Available);
+        Assert.NotEmpty(r.Commands);
+        Assert.All(r.Commands, c => Assert.Equal("", c.ModId));
+        Assert.Single(log);
     }
 
     [Fact]
@@ -192,10 +218,10 @@ public sealed class ServerModTests
     {
         public int Built { get; private set; }
 
-        public RollsResponse Describe(string connectionId, RollsRequest request) =>
+        public RollsResponse Describe(string connectionId, RollsRequest request, bool ownValues) =>
             new(request.RequestId, request.Unique, true, null, []);
 
-        public Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, CancellationToken cancellationToken)
+        public Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, bool ownValues, CancellationToken cancellationToken)
         {
             Built++;
             return Task.FromResult(new RollsBuildResponse(request.RequestId, request.Unique, true, "made"));

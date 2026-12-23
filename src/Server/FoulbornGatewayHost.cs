@@ -701,6 +701,10 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
             ? Info(mod, i => fixedValues is not null && i < fixedValues.Length && fixedValues[i] is int v ? (v, v) : mod.RangeAt(i), source)
             : null;
 
+    /// <summary>A modifier by Mods Id, worded with the range <paramref name="rangeOf"/> gives each stat's name.</summary>
+    public FbModInfo? Word(string modId, string source, Func<string, (int Min, int Max)> rangeOf) =>
+        _items.Mods.ById(modId) is { } mod ? Info(mod, i => rangeOf(mod.Stats[i].Name), source) : null;
+
     public FbUniqueDetailResponse? UniqueDetail(string name)
     {
         if (CreateUnique(name) is not var (item, type, entry))

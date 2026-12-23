@@ -55,7 +55,7 @@ public sealed class AllTheCommandsServerMod : IDisposable
     {
         if (_access.Refusal(connectionId, Handler.Rolls) is { } refusal)
             return new RollsResponse(request.RequestId, request.Unique, false, refusal, []);
-        try { return rolls.Describe(connectionId, request); }
+        try { return rolls.Describe(connectionId, request, MayTypeValues(connectionId, request.Unique)); }
         catch (Exception ex)
         {
             _log($"[all-the-commands] rolls of '{request.Unique}' failed: {ex.Message}");
@@ -70,7 +70,7 @@ public sealed class AllTheCommandsServerMod : IDisposable
         // One item build per player at a time, as with commands.
         if (!_running.TryAdd(connectionId, 0))
             return new RollsBuildResponse(request.RequestId, request.Unique, false, "Another command is still running.");
-        try { return await rolls.BuildAsync(connectionId, request, ct); }
+        try { return await rolls.BuildAsync(connectionId, request, MayTypeValues(connectionId, request.Unique), ct); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _log($"[all-the-commands] making '{request.Unique}' failed: {ex.Message}");
@@ -79,12 +79,32 @@ public sealed class AllTheCommandsServerMod : IDisposable
         finally { _running.TryRemove(connectionId, out _); }
     }
 
+    /// <summary>Whether the player may type this unique's values: one that takes them, and a player who may make a free-mode
+    /// item. Any other gets the game's values.</summary>
+    private bool MayTypeValues(string connectionId, string unique) =>
+        OwnValues.Allowed(unique) && _access.Refusal(connectionId, Handler.FbBuildFree) is null;
+
     public CatalogResponse BuildCatalog(string connectionId, int requestId)
     {
         var (commands, error) = OfferedCommands(connectionId, Handler.Catalog); // logs and refuses if a command builder throws
         return commands is null
             ? new CatalogResponse(requestId, false, error, [])
-            : new CatalogResponse(requestId, true, null, commands);
+            : new CatalogResponse(requestId, true, null, WithMods(connectionId, commands));
+    }
+
+    /// <summary>The commands with the mod each comes from; as they are when that cannot be told.</summary>
+    private IReadOnlyList<CommandInfo> WithMods(string connectionId, IReadOnlyList<CommandInfo> commands)
+    {
+        try
+        {
+            IReadOnlyDictionary<string, CommandMod> mods = _host.GetMods(connectionId);
+            return [.. commands.Select(c => mods.TryGetValue(c.Name, out CommandMod? mod) ? c with { ModId = mod.Id, ModName = mod.Name } : c)];
+        }
+        catch (Exception ex)
+        {
+            _log($"[all-the-commands] could not tell which mods the commands come from: {ex.Message}");
+            return commands;
+        }
     }
 
     public ValuesResponse BuildValues(string connectionId, ValuesRequest request)

@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using DualMod.AllTheCommands.Server;
 using GameServer.Core;
 using GameServer.Core.Protocol.Instance;
@@ -9,31 +8,14 @@ using Microsoft.Data.Sqlite;
 using Xunit;
 
 /// <summary>/stash_upgrade against LocalExile's own stash, in a save database of the test's own.</summary>
-public sealed class StashUpgradeTests : IDisposable
+[Collection(GameDataFolder.Collection)]
+public sealed class StashUpgradeTests(GameDataFolder data) : IDisposable
 {
-    // LocalExile's paths are relative to its root: the test runs in a folder of its own, with a copy of the game data, so
-    // nothing of the checkout (the player's saves are in its data folder) is opened.
-    readonly string _folder = Directory.CreateTempSubdirectory("atc-stash").FullName;
-    readonly string _before = Directory.GetCurrentDirectory();
-
-    public StashUpgradeTests()
-    {
-        string root = typeof(StashUpgradeTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "LocalExileRoot").Value!;
-        Directory.CreateDirectory(Path.Combine(_folder, "data"));
-        File.Copy(Path.Combine(root, "data", "client.db"), Path.Combine(_folder, "data", "client.db"));
-        Environment.SetEnvironmentVariable("Game_SQL_DIR", Path.Combine(root, "sql"));
-        Directory.SetCurrentDirectory(_folder);
-    }
+    readonly string _folder = data.Folder;
 
     public void Dispose()
     {
         if (Saves.IsOpen) Saves.Db.Dispose();
-        ClientTables.LoadAll();   // closes client.db, which otherwise stays open and keeps the folder
-        SqliteConnection.ClearAllPools();
-        Directory.SetCurrentDirectory(_before);
-        Environment.SetEnvironmentVariable("Game_SQL_DIR", null);
-        try { Directory.Delete(_folder, recursive: true); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     [Fact]
