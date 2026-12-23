@@ -56,6 +56,31 @@ public sealed class EditTests
         Assert.Contains("1 socketed gem(s)", kept);
     }
 
+    [Fact]
+    public void Taking_the_mirrored_state_off_keeps_the_harvest_enchantment()
+    {
+        var held = Held() with { Mirrored = true, Split = true };
+        var made = Made() with { Mirrored = false, Split = true };
+        var item = FoulbornGameCatalog.Edit(held, made, [], out var error)!;
+        Assert.Null(error);
+        Assert.False(item.Mirrored);
+        Assert.True(item.Split);
+        Assert.Contains(item.Mods, m => m is { Section: ModSection.Enchant, Hash: 20 });
+        Assert.Equal(500u, item.Sockets[0].Gem!.TypeHash);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, true)]  // made new: a unique mirrored by definition stays so
+    [InlineData(true, false, true, false)]  // edited: the button decides
+    [InlineData(true, true, true, true)]
+    [InlineData(false, true, false, true)]
+    [InlineData(false, false, false, false)]
+    public void The_spec_decides_whether_an_edited_item_is_mirrored(bool own, bool said, bool editing, bool mirrored)
+    {
+        var spec = new FbSpec(FoulbornMode.Unique, "u", "", "unique", 86, 0, false, [], Free: true, States: said ? ["mirrored"] : null);
+        Assert.Equal(mirrored, FoulbornGameCatalog.MirroredOf(own, spec, editing));
+    }
+
     [Theory]
     [InlineData(false, 20, false)]
     [InlineData(true, 20, true)]

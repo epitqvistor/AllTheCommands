@@ -381,6 +381,11 @@ public static class FoulbornRules
                 if (mod.Crucible is null) { problems.Add($"{Label(mod)} is not a Crucible modifier."); continue; }
                 if (!CrucibleItems.InRange(mod, choice.Values)) { problems.Add($"{Label(mod)}: a Crucible modifier keeps its own values."); continue; }
             }
+            else if (choice.Role == FoulbornRole.FreeEnchant && FoulbornProtocol.IsHarvestEnchant(mod))
+            {
+                // As the Horticrafting station makes it: its own values, and one an item (checked below).
+                if (!CrucibleItems.InRange(mod, choice.Values)) { problems.Add($"{Label(mod)}: a Harvest enchantment keeps its own values."); continue; }
+            }
             else if (mod.Stats.FirstOrDefault(s => FoulbornProtocol.IsScalingStat(s.Stat)) is { } scaling)
             {
                 problems.Add($"{Label(mod)}: free mode does not take {scaling.Stat}, which scales other values or the quality.");
@@ -391,6 +396,8 @@ public static class FoulbornRules
             planned.Add(new PlannedMod(mod, choice.Role, [.. choice.Values], choice.Slot, choice.Fractured && isExplicit, choice.Empowered));
         }
         CheckCrucible(planned, free: true, problems);
+        if (planned.Count(p => p.Role == FoulbornRole.FreeEnchant && FoulbornProtocol.IsHarvestEnchant(p.Mod)) > 1)
+            problems.Add("An item has at most one Harvest quality enchantment: take the other off first.");
         long effect = planned.Sum(p => p.Mod.Stats.Select((s, i) => FoulbornProtocol.IsMagnitudeStat(s.Stat) ? Math.Abs((long)p.Values[i]) : 0L).Sum());
         if (effect > FoulbornProtocol.MaxFreeEffectPercent)
             problems.Add($"Modifier effect and magnitude stats may add up to {FoulbornProtocol.MaxFreeEffectPercent}% at most, not {effect:N0}%.");

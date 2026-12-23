@@ -118,6 +118,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         _preview.CorruptToggled += ToggleCorrupted;
         _preview.VolatileToggled += ToggleVolatile;
         _preview.VestigialToggled += ToggleVestigial;
+        _preview.MirroredToggled += ToggleMirrored;
         _preview.ImportClicked += ImportCode;
         _preview.ExportClicked += ExportCode;
         _preview.HeldClicked += () => { _client.RequestHeld(); Say("Reading the item on your cursor...", Theme.TextMuted); };
@@ -529,7 +530,7 @@ public sealed class FoulbornCreatorTab : ITabPage
     }
 
     /// <summary>Free mode on or off. On: any modifier from the whole game data, as many as wanted, any value, and the
-    /// item's Vestigial and Foulborn flags by hand; the server only checks that everything exists. Off: the rules again
+    /// item's Vestigial, Foulborn and Mirrored flags by hand; the server only checks that everything exists. Off: the rules again
     /// (the server says what the item breaks).</summary>
     private void ToggleFree()
     {
@@ -548,7 +549,7 @@ public sealed class FoulbornCreatorTab : ITabPage
         ShowFree();
         _browser?.SetDraft(_draft, newItem: true);
         Say(_draft.Free
-            ? "Free mode: ALL mods pools, no limits on count, values, families or rarity; Vestigial and Foulborn by hand."
+            ? "Free mode: ALL mods pools, no limits on count, values, families or rarity; Vestigial, Foulborn and Mirrored by hand."
             : "Free mode off: the item follows the game's rules again.", _draft.Free ? Theme.Warning : Theme.TextMuted);
         DraftChanged();
     }
@@ -854,6 +855,14 @@ public sealed class FoulbornCreatorTab : ITabPage
     {
         if (!_draft.Free) return;
         _draft.Vestigial = !_draft.Vestigial;
+        DraftChanged();
+    }
+
+    /// <summary>Mirrored or not: taken off a held item (Edit, then Generate), Harvest and currency work on it again.</summary>
+    private void ToggleMirrored()
+    {
+        if (!_draft.Free) return;
+        _draft.Mirrored = !_draft.Mirrored;
         DraftChanged();
     }
 

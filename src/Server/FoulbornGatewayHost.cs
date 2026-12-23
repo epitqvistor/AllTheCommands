@@ -1040,7 +1040,7 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
             Corrupted = item.Corrupted || spec.Corrupted || spec.Volatile,
             Foulborn = plan.Foulborn,
             Vestigial = spec.Free ? spec.Vestigial : item.Vestigial,
-            Mirrored = item.Mirrored || HasState(spec, "mirrored"),
+            Mirrored = MirroredOf(item.Mirrored, spec, editing: held is not null && held.TypeHash == item.TypeHash),
             Split = item.Split || HasState(spec, "split"),
             Synthesised = item.Synthesised || HasState(spec, "synthesised"),
             Influences = item.Influences | Influences(spec),
@@ -1202,6 +1202,10 @@ public sealed class FoulbornGameCatalog : IFoulbornCatalog
             NameWords = keepName ? held.NameWords : made.NameWords,
         };
     }
+
+    /// <summary>Whether the made item is mirrored: when the spec says so, or when its unique is by definition, unless it is
+    /// an edit of a held item. The spec then has the held item's own state, so one taken off stays off.</summary>
+    internal static bool MirroredOf(bool own, FbSpec spec, bool editing) => (own && !editing) || HasState(spec, "mirrored");
 
     static bool HasState(FbSpec spec, string state) =>
         spec.Free && (spec.States ?? []).Contains(state, StringComparer.OrdinalIgnoreCase);
