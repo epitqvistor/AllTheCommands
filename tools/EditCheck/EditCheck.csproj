@@ -32,6 +32,8 @@
     <Compile Include="BreachGiftsTests.cs" />
     <Compile Include="StashUpgradeTests.cs" />
     <Compile Include="GemTests.cs" />
+    <Compile Include="SplitPersonalityTests.cs" />
+    <Compile Include="GameDataFolder.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

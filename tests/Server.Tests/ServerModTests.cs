@@ -192,10 +192,10 @@ public sealed class ServerModTests
     {
         public int Built { get; private set; }
 
-        public RollsResponse Describe(string connectionId, RollsRequest request) =>
+        public RollsResponse Describe(string connectionId, RollsRequest request, bool ownValues) =>
             new(request.RequestId, request.Unique, true, null, []);
 
-        public Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, CancellationToken cancellationToken)
+        public Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, bool ownValues, CancellationToken cancellationToken)
         {
             Built++;
             return Task.FromResult(new RollsBuildResponse(request.RequestId, request.Unique, true, "made"));

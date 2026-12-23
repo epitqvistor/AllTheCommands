@@ -1031,11 +1031,13 @@ public sealed class CommandDetailView : IDisposable
         Arrange();
         int editable = response.Mods.Count(m => Editable(m.Values).Count > 0 || m.Options is not null);
         string more = response.Mods.Count > RollRows ? $", {response.Mods.Count - RollRows} more at max" : string.Empty;
+        // A value that does not start at its maximum (Split Personality's typed ones) starts at the game's own.
+        string empty = response.Mods.Any(m => m.Values.Any(v => v.Value != v.Max)) ? "default" : "max";
         _rollsCaption.Text = TextFit.Fit(editable == 0
             ? "Rolls - all fixed"
             : response.Mods.Any(m => m.Options is not null)
-                ? $"Rolls - pick affix, empty = max{more}"
-                : $"Rolls - empty box = max{more}", RollFullWidth, TextFit.SmallCaps);
+                ? $"Rolls - pick affix, empty = {empty}{more}"
+                : $"Rolls - empty box = {empty}{more}", RollFullWidth, TextFit.SmallCaps);
         _rollsCaption.ForegroundColor = Theme.Heading;
 
         for (int i = 0; i < RollRows && i < response.Mods.Count; i++)

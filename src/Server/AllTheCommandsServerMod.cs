@@ -55,7 +55,7 @@ public sealed class AllTheCommandsServerMod : IDisposable
     {
         if (_access.Refusal(connectionId, Handler.Rolls) is { } refusal)
             return new RollsResponse(request.RequestId, request.Unique, false, refusal, []);
-        try { return rolls.Describe(connectionId, request); }
+        try { return rolls.Describe(connectionId, request, MayTypeValues(connectionId, request.Unique)); }
         catch (Exception ex)
         {
             _log($"[all-the-commands] rolls of '{request.Unique}' failed: {ex.Message}");
@@ -70,7 +70,7 @@ public sealed class AllTheCommandsServerMod : IDisposable
         // One item build per player at a time, as with commands.
         if (!_running.TryAdd(connectionId, 0))
             return new RollsBuildResponse(request.RequestId, request.Unique, false, "Another command is still running.");
-        try { return await rolls.BuildAsync(connectionId, request, ct); }
+        try { return await rolls.BuildAsync(connectionId, request, MayTypeValues(connectionId, request.Unique), ct); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _log($"[all-the-commands] making '{request.Unique}' failed: {ex.Message}");
@@ -78,6 +78,11 @@ public sealed class AllTheCommandsServerMod : IDisposable
         }
         finally { _running.TryRemove(connectionId, out _); }
     }
+
+    /// <summary>Whether the player may type this unique's values: one that takes them, and a player who may make a free-mode
+    /// item. Any other gets the game's values.</summary>
+    private bool MayTypeValues(string connectionId, string unique) =>
+        OwnValues.Allowed(unique) && _access.Refusal(connectionId, Handler.FbBuildFree) is null;
 
     public CatalogResponse BuildCatalog(string connectionId, int requestId)
     {
