@@ -20,8 +20,9 @@ public static class StashUpgrade
     /// client reports a tab only the first time it loads it.</summary>
     public sealed record Target(byte Type, bool All, string? Name);
 
-    /// <summary>/stash_upgrade [premium | quad] [name | all], premium when left out; a name may have spaces. A tab whose
-    /// whole name was typed ("Premium 1") is meant before a kind and a shorter name ("1").</summary>
+    /// <summary>/stash_upgrade [premium | quad] [name | all], premium when left out; a name may have spaces. A
+    /// first word premium or quad is the kind, as the window sends it, also where a tab is called "Quad 3"; it is part of
+    /// the name only when no tab has the rest as its name but one has the whole.</summary>
     public static Target Parse(IReadOnlyList<string> args, IReadOnlyList<Tab> tabs)
     {
         string text = string.Join(' ', args).Trim(), rest = text;
@@ -29,10 +30,12 @@ public static class StashUpgrade
         if (args.Count > 0 && KindOf(args[0]) is { } kind)
         {
             rest = string.Join(' ', args.Skip(1)).Trim();
-            if (rest.Length > 0 && !IsAll(rest) && tabs.Any(t => t.Shown && Named(t, text))) rest = text;
+            if (rest.Length > 0 && !IsAll(rest) && !Has(rest) && Has(text)) rest = text;
             else type = kind;
         }
         return rest.Length == 0 ? new(type, false, null) : IsAll(rest) ? new(type, true, null) : new(type, false, rest);
+
+        bool Has(string name) => tabs.Any(t => t.Shown && Named(t, name));
     }
 
     /// <summary>Whether the kind asked for is quad: known before the tabs are read.</summary>
@@ -74,6 +77,8 @@ public static class StashUpgrade
         List<int> chosen = [.. asked.Where(i => tabs[i].Type == Normal || target.Type == Quad && tabs[i].Type == Premium)];
         if (chosen.Count == 0)
             why = target.All ? $"There is no {from} tab left to upgrade."
+                : asked.Count > 0 && target.Type == Premium && tabs[asked[0]].Type == Premium
+                    ? $"\"{tabs[asked[0]].Name}\" is premium already. To make it quad, choose Quad: /stash_upgrade quad {Words(tabs[asked[0]].Name)}"
                 : asked.Count > 0 ? $"\"{tabs[asked[0]].Name}\" is not a {from} tab: nothing to upgrade."
                 : target.Name is { } missing ? $"No stash tab is called \"{missing}\"."
                 : $"Which tab? Add its name, or all: /stash_upgrade {KindName(target.Type)} <tab name | all>.";

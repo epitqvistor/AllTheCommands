@@ -37,7 +37,8 @@ public sealed class StashUpgradeTests
     public void A_name_with_spaces_takes_every_normal_tab_of_it() => Assert.Equal([1, 4], Select(out _, "My", "Loot"));
 
     [Theory]
-    [InlineData("Premium\" is not a normal tab", "premium", "Premium")]
+    [InlineData("\"Premium\" is premium already. To make it quad, choose Quad: /stash_upgrade quad Premium", "premium", "Premium")]
+    [InlineData("\"Quad\" is not a normal tab", "premium", "Quad")]
     [InlineData("/stash_upgrade premium <tab name | all>")]
     [InlineData("/stash_upgrade quad <tab name | all>", "quad")]
     [InlineData("No stash tab is called \"nope\"", "nope")]
@@ -68,10 +69,12 @@ public sealed class StashUpgradeTests
     }
 
     [Fact]
-    public void A_whole_tab_name_is_not_read_as_a_kind_and_a_name()
+    public void A_first_word_is_the_kind_unless_only_the_whole_is_a_tabs_name()
     {
         StashUpgrade.Tab[] tabs = [new("1", 0, true), new("Premium 1", 1, true), new("Quad 1", 7, true)];
-        Assert.Equal(new(1, false, "Premium 1"), StashUpgrade.Parse(["Premium", "1"], tabs));
+        Assert.Equal(new(7, false, "1"), StashUpgrade.Parse(["quad", "1"], tabs));   // though a tab is called "Quad 1"
+        Assert.Equal(new(1, false, "1"), StashUpgrade.Parse(["Premium", "1"], tabs));
+        Assert.Equal(new(1, false, "Premium 1"), StashUpgrade.Parse(["Premium", "1"], [tabs[1], tabs[2]]));
         Assert.Equal(new(7, false, "Premium 1"), StashUpgrade.Parse(["quad", "Premium", "1"], tabs));
         Assert.Equal(new(7, false, "2"), StashUpgrade.Parse(["quad", "2"], tabs));
         Assert.Equal(new(1, true, null), StashUpgrade.Parse(["premium", "all"], tabs));
