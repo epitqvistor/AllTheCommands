@@ -254,6 +254,26 @@ public sealed partial class WindowLayoutTests
         }
     }
 
+    /// <summary>Free mode's flags side by side, and Reset, Refresh and Sockets under them, each as wide as its caption needs.</summary>
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void The_item_flags_and_the_buttons_under_them_fit_their_rows(string name)
+    {
+        WindowLayout at = Layout(name);
+        List<Box> items = Read(at.Ui(AllTheCommandsProtocol.FoulbornTabUiPath));
+        foreach (string[] ids in new[] { new[] { "vestigial_button", "foulborn_button", "mirrored_button" }, ["reset_button", "preview_refresh_button", "sockets_button"] })
+        {
+            var row = ids.Select(id => Assert.Single(items, b => b.Id == id)).ToList();
+            Assert.Equal(24f, row[0].X);
+            Assert.All(row, b => Assert.Equal(row[0].Y, b.Y));
+            for (int i = 1; i < row.Count; i++) Assert.Equal(row[i - 1].X + row[i - 1].Width + 8f, row[i].X);
+            Assert.InRange(row[^1].X + row[^1].Width, 24f + at.PreviewWidth - 2f, 24f + at.PreviewWidth);
+        }
+        foreach (var (id, caption) in new[] { ("vestigial_button", "Vestigial: yes"), ("foulborn_button", "Foulborn: auto"), ("mirrored_button", "Mirrored: yes") })
+            Assert.True(TextFit.LineWidth(caption, "SmallNormalSC") <= items.Single(b => b.Id == id).Width,
+                $"{caption}: {TextFit.LineWidth(caption, "SmallNormalSC")} in {items.Single(b => b.Id == id).Width}");
+    }
+
     /// <summary>The Crucible view lies over the browser and the editor, and the switch to it over the title row of either:
     /// clear of the titles, the hint beside it, the line under them and the filters.</summary>
     [Theory]

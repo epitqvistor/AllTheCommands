@@ -78,6 +78,13 @@ public static class FoulbornProtocol
     /// limits. A Crucible modifier may have one of those <see cref="IsScalingStat"/> refuses, at its own value.</summary>
     public static bool IsMagnitudeStat(string? stat) => IsEffectStat(stat) || (IsScalingStat(stat) && stat!.EndsWith("_+%", StringComparison.Ordinal));
 
+    /// <summary>A Harvest quality enchantment (the Horticrafting station's "Quality does not increase..., grants N per N%
+    /// quality"). Its stat is one of those <see cref="IsScalingStat"/> refuses, but free mode takes it as an enchantment,
+    /// one an item and at its own values.</summary>
+    public static bool IsHarvestEnchant(FbModInfo mod) => mod.Id.StartsWith("HarvestAlternate", StringComparison.Ordinal)
+        && mod.Stats.Any(s => IsScalingStat(s.Stat))
+        && mod.Stats.All(s => !IsScalingStat(s.Stat) || s.Stat.EndsWith("%_quality", StringComparison.Ordinal));
+
     /// <summary>How many free-mode items <see cref="FreeValueLimit"/> allows to stack one stat: every equipment slot and
     /// flask, with room to spare.</summary>
     public const int FreeStackedItems = 32;

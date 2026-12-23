@@ -25,8 +25,8 @@ public sealed class ItemPreviewPanel : IDisposable
     private bool _uniqueOffered, _refillingRarity;
 
     private readonly IClientContext _context;
-    private readonly ILabel? _volatileCaption, _vestigialCaption, _foulbornCaption, _importCaption;
-    private readonly IUiControl? _volatileButton, _vestigialButton, _foulbornButton;
+    private readonly ILabel? _volatileCaption, _vestigialCaption, _foulbornCaption, _mirroredCaption, _importCaption;
+    private readonly IUiControl? _volatileButton, _vestigialButton, _foulbornButton, _mirroredButton;
     private bool _free;
     private readonly ScrollingList _list;
     private readonly ILabel? _name, _base, _status, _corruptCaption, _generateCaption;
@@ -71,6 +71,7 @@ public sealed class ItemPreviewPanel : IDisposable
     public event Action? CorruptToggled;
     public event Action? VolatileToggled;
     public event Action? VestigialToggled;
+    public event Action? MirroredToggled;
     public event Action? ImportClicked;
     public event Action? ExportClicked;
     public event Action? HeldClicked;
@@ -109,6 +110,8 @@ public sealed class ItemPreviewPanel : IDisposable
         _vestigialButton = layout.Find<IUiControl>("vestigial_button");
         _foulbornCaption = UiBits.CaptionOf(layout, "foulborn_button");
         _foulbornButton = layout.Find<IUiControl>("foulborn_button");
+        _mirroredCaption = UiBits.CaptionOf(layout, "mirrored_button");
+        _mirroredButton = layout.Find<IUiControl>("mirrored_button");
         _generateCaption = UiBits.CaptionOf(layout, "generate_button");
         _importCaption = UiBits.CaptionOf(layout, "code_import_button");
         _rarityHost = layout.Find<IUiControl>("rarity_host");
@@ -133,6 +136,7 @@ public sealed class ItemPreviewPanel : IDisposable
         On("corrupt_button", () => CorruptToggled?.Invoke());
         On("volatile_button", () => VolatileToggled?.Invoke());
         On("vestigial_button", () => VestigialToggled?.Invoke());
+        On("mirrored_button", () => MirroredToggled?.Invoke());
         On("code_import_button", () => ImportClicked?.Invoke());
         On("code_export_button", () => ExportClicked?.Invoke());
         On("code_held_button", () => HeldClicked?.Invoke());
@@ -189,11 +193,12 @@ public sealed class ItemPreviewPanel : IDisposable
         Render();
     }
 
-    /// <summary>Vestigial and Foulborn by hand exist only in free mode.</summary>
+    /// <summary>Vestigial, Foulborn and Mirrored by hand exist only in free mode.</summary>
     private void ShowFlags()
     {
         if (_vestigialButton is not null) _vestigialButton.Visible = _free && !_whole;
         if (_foulbornButton is not null) _foulbornButton.Visible = _free && !_whole;
+        if (_mirroredButton is not null) _mirroredButton.Visible = _free && !_whole;
         _sockets.SetVisible(_free && !_whole);
     }
 
@@ -254,6 +259,11 @@ public sealed class ItemPreviewPanel : IDisposable
         {
             _foulbornCaption.Text = draft.ForceFoulborn switch { true => "Foulborn: yes", false => "Foulborn: no", _ => "Foulborn: auto" };
             _foulbornCaption.ForegroundColor = draft.WillBeFoulborn ? FoulbornColours.Mutated : Theme.Text;
+        }
+        if (_mirroredCaption is not null)
+        {
+            _mirroredCaption.Text = draft.Mirrored ? "Mirrored: yes" : "Mirrored: no";
+            _mirroredCaption.ForegroundColor = draft.Mirrored ? Theme.Gold : Theme.Text;
         }
         if (_volatileCaption is not null)
         {
@@ -569,6 +579,7 @@ public sealed class ItemPreviewPanel : IDisposable
         CorruptToggled = null;
         VolatileToggled = null;
         VestigialToggled = null;
+        MirroredToggled = null;
         ImportClicked = null;
         ExportClicked = null;
         HeldClicked = null;

@@ -584,15 +584,19 @@ def item_tab(W, S, P, suffix):
                 choice('rarity_host', lx, 104, half)
                 button('volatile_button', lx, 104, half, 46, 'Volatile: off')
                 button('corrupt_button', rx, 104, half, 46, 'Corrupted: no')
-            # Free mode only: the item's Vestigial and Foulborn flags, set by hand, and its sockets (SocketPicker opens
-            # socket_popup); props_group moves up for them.
-            # Uneven: the two flags' captions are fixed, the sockets' one is cut to fit (its tooltip has all of it).
-            VW, FW = 180, 204
+            # Free mode only: the item's Vestigial, Foulborn and Mirrored flags, set by hand; props_group moves up for them.
+            # Uneven, as their captions are: 168, 200 and 174 in the compact window, "Foulborn: auto" the widest.
+            VW, FW = (I - 16) * 168 // 542, (I - 16) * 200 // 542
+            MW = I - 16 - VW - FW
             button('vestigial_button', 24, 848, VW, 46, 'Vestigial: no')
             button('foulborn_button', 24 + VW + 8, 848, FW, 46, 'Foulborn: auto')
-            button('sockets_button', 24 + VW + FW + 16, 848, I - VW - FW - 16, 46, 'Sockets')
-            button('reset_button', 24 + lx, 902, half, 46, 'Reset')
-            button('preview_refresh_button', 24 + rx, 902, half, 46, 'Refresh')
+            button('mirrored_button', 24 + VW + FW + 16, 848, MW, 46, 'Mirrored: no')
+            # The sockets are free mode's too (SocketPicker opens socket_popup): the last column, empty without it. Their
+            # caption is cut to fit (its tooltip has all of it).
+            (tx, third), (ux, _), (sx, _) = row_of(24, I, 3)
+            button('reset_button', tx, 902, third, 46, 'Reset')
+            button('preview_refresh_button', ux, 902, third, 46, 'Refresh')
+            button('sockets_button', sx, 902, third, 46, 'Sockets')
             label('preview_status', 24, 962, I, 48, '', SMALL, MUTED)
             result_bar('generate_result', 24, 962, I, 48)
             button('generate_button', 24, 1022, I, 72, 'Generate item', True, NORMALSC, gems=130)
@@ -601,7 +605,7 @@ def item_tab(W, S, P, suffix):
         with popup('class_popup', 24, TOP + 242, 1210, 16 * ROW + 10):
             for i in range(4):
                 frame(f'class_popup_host_{i}', 5 + i * 300, 5, 300, 16 * ROW).leaf()
-        # Free mode's socket editor (SocketPicker): over the preview column, its bottom just above sockets_button. A click
+        # Free mode's socket editor (SocketPicker): over the preview column, its bottom just above the flags, over sockets_button. A click
         # on a socket changes its colour, one between two links them; the box takes the layout as text.
         # Each socket is seven orbs on top of each other (the game's own item sockets, and gen_ui_art.py's SocketE for the
         # next free one), the code shows the one of its colour, with its letter under it. Each gap has the game's link

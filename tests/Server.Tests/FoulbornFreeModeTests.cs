@@ -206,6 +206,36 @@ public sealed class FoulbornFreeEnchantTests
     static FbModInfo Mod(string id, int generation) =>
         new(id, id, generation, 1, [], [1], [new FbStatRange(id + "_s", 1, 5)], [id], "test", 0);
 
+    static readonly FbModInfo HarvestLife = new("HarvestAlternateArmourQualityIncreasedLife", "", 3, 1, [], [1],
+        [new("local_quality_does_not_increase_defences", 1, 1), new("local_maximum_life_per_2%_quality", 1, 1)], ["life per quality"], "test", 0);
+
+    static IReadOnlyList<string> CheckHarvest(params FbModChoice[] mods)
+    {
+        var spec = new FbSpec(FoulbornMode.Base, "", "base", "rare", 86, 20, false, mods, Free: true);
+        FoulbornRules.CheckFree(spec, new RuleContext([], [], [], _ => null, _ => null, 3, 3, true),
+            id => id == HarvestLife.Id ? HarvestLife : null, out var errors);
+        return errors;
+    }
+
+    [Fact]
+    public void A_harvest_quality_enchantment_is_taken_at_its_own_values_once_and_only_as_an_enchantment()
+    {
+        var own = new FbModChoice(HarvestLife.Id, FoulbornRole.FreeEnchant, [1, 1]);
+        Assert.Empty(CheckHarvest(own));
+        Assert.Contains(CheckHarvest(own with { Values = [1, 2] }), e => e.Contains("own values", StringComparison.Ordinal));
+        Assert.Contains(CheckHarvest(own, own), e => e.Contains("one Harvest", StringComparison.Ordinal));
+        foreach (string role in new[] { FoulbornRole.FreeExplicit, FoulbornRole.FreeImplicit, FoulbornRole.FreeScourge })
+            Assert.Contains(CheckHarvest(own with { Role = role }), e => e.Contains("scales other values", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Only_harvests_own_quality_modifiers_are_harvest_enchantments()
+    {
+        Assert.True(FoulbornProtocol.IsHarvestEnchant(HarvestLife));
+        Assert.False(FoulbornProtocol.IsHarvestEnchant(HarvestLife with { Id = "SomeUniquePerQuality" }));
+        Assert.False(FoulbornProtocol.IsHarvestEnchant(HarvestLife with { Stats = [new("local_enchant_stat_magnitude_+%", 1, 1)] }));
+    }
+
     [Fact]
     public void Enchants_stay_out_of_implicits_and_explicits_and_cannot_fracture()
     {

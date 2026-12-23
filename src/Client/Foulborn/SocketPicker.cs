@@ -14,8 +14,8 @@ namespace DualMod.AllTheCommands.Client.Foulborn;
 /// </summary>
 public sealed class SocketPicker : IDisposable
 {
-    /// <summary>gen_ui.py: sockets_button, what the free-mode row leaves after Vestigial (180) and Foulborn (204).</summary>
-    private static float ButtonWidth => WindowLayout.Current.PreviewWidth - 180f - 204f - 16f;
+    /// <summary>gen_ui.py: sockets_button, the last of three equal columns, beside Reset and Refresh.</summary>
+    private static float ButtonWidth => WindowLayout.Current.PreviewWidth / 3f - 16f / 3f;
     private const int TextLength = 11; // six sockets and five spaces
 
     private readonly IUiControl? _button;
@@ -90,7 +90,7 @@ public sealed class SocketPicker : IDisposable
         ShowEditor();
     }
 
-    /// <summary>The button exists in free mode only (with Vestigial and Foulborn); hiding it closes the popup.</summary>
+    /// <summary>The button exists in free mode only (with Vestigial, Foulborn and Mirrored); hiding it closes the popup.</summary>
     public void SetVisible(bool visible)
     {
         _visible = visible;

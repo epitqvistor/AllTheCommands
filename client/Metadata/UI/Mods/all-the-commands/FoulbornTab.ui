@@ -3981,7 +3981,7 @@ begin Frame
 		begin Button
 			id = vestigial_button;
 			location = 24, 848;
-			size = 180, 46;
+			size = 211, 46;
 			mouse_enabled = true;
 			draw_mode = DrawModeStretched;
 			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
@@ -3991,7 +3991,7 @@ begin Frame
 			begin Frame
 				id = vestigial_button_edge;
 				location = 0, 0;
-				size = 180, 46;
+				size = 211, 46;
 				mouse_enabled = false;
 				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
 				border_position = inside;
@@ -4000,7 +4000,7 @@ begin Frame
 			begin Label
 				id = vestigial_label;
 				location = 0, 0;
-				size = 180, 46;
+				size = 211, 46;
 				auto_size = false;
 				text_align = MiddleCentre;
 				font = Fonts.SmallNormalSC;
@@ -4012,8 +4012,8 @@ begin Frame
 
 		begin Button
 			id = foulborn_button;
-			location = 212, 848;
-			size = 204, 46;
+			location = 243, 848;
+			size = 251, 46;
 			mouse_enabled = true;
 			draw_mode = DrawModeStretched;
 			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
@@ -4023,7 +4023,7 @@ begin Frame
 			begin Frame
 				id = foulborn_button_edge;
 				location = 0, 0;
-				size = 204, 46;
+				size = 251, 46;
 				mouse_enabled = false;
 				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
 				border_position = inside;
@@ -4032,7 +4032,7 @@ begin Frame
 			begin Label
 				id = foulborn_label;
 				location = 0, 0;
-				size = 204, 46;
+				size = 251, 46;
 				auto_size = false;
 				text_align = MiddleCentre;
 				font = Fonts.SmallNormalSC;
@@ -4043,9 +4043,9 @@ begin Frame
 		end
 
 		begin Button
-			id = sockets_button;
-			location = 424, 848;
-			size = 298, 46;
+			id = mirrored_button;
+			location = 502, 848;
+			size = 220, 46;
 			mouse_enabled = true;
 			draw_mode = DrawModeStretched;
 			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
@@ -4053,31 +4053,31 @@ begin Frame
 			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
 
 			begin Frame
-				id = sockets_button_edge;
+				id = mirrored_button_edge;
 				location = 0, 0;
-				size = 298, 46;
+				size = 220, 46;
 				mouse_enabled = false;
 				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
 				border_position = inside;
 			end
 
 			begin Label
-				id = sockets_label;
+				id = mirrored_label;
 				location = 0, 0;
-				size = 298, 46;
+				size = 220, 46;
 				auto_size = false;
 				text_align = MiddleCentre;
 				font = Fonts.SmallNormalSC;
 				foreground_colour = rgb( 255, 246, 238 );
 				mouse_enabled = false;
-				text = "Sockets";
+				text = "Mirrored: no";
 			end
 		end
 
 		begin Button
 			id = reset_button;
 			location = 24, 902;
-			size = 345, 46;
+			size = 227, 46;
 			mouse_enabled = true;
 			draw_mode = DrawModeStretched;
 			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
@@ -4087,7 +4087,7 @@ begin Frame
 			begin Frame
 				id = reset_button_edge;
 				location = 0, 0;
-				size = 345, 46;
+				size = 227, 46;
 				mouse_enabled = false;
 				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
 				border_position = inside;
@@ -4096,7 +4096,7 @@ begin Frame
 			begin Label
 				id = reset_label;
 				location = 0, 0;
-				size = 345, 46;
+				size = 227, 46;
 				auto_size = false;
 				text_align = MiddleCentre;
 				font = Fonts.SmallNormalSC;
@@ -4108,8 +4108,8 @@ begin Frame
 
 		begin Button
 			id = preview_refresh_button;
-			location = 377, 902;
-			size = 345, 46;
+			location = 259, 902;
+			size = 227, 46;
 			mouse_enabled = true;
 			draw_mode = DrawModeStretched;
 			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
@@ -4119,7 +4119,7 @@ begin Frame
 			begin Frame
 				id = preview_refresh_button_edge;
 				location = 0, 0;
-				size = 345, 46;
+				size = 227, 46;
 				mouse_enabled = false;
 				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
 				border_position = inside;
@@ -4128,13 +4128,45 @@ begin Frame
 			begin Label
 				id = preview_refresh_label;
 				location = 0, 0;
-				size = 345, 46;
+				size = 227, 46;
 				auto_size = false;
 				text_align = MiddleCentre;
 				font = Fonts.SmallNormalSC;
 				foreground_colour = rgb( 255, 246, 238 );
 				mouse_enabled = false;
 				text = "Refresh";
+			end
+		end
+
+		begin Button
+			id = sockets_button;
+			location = 494, 902;
+			size = 227, 46;
+			mouse_enabled = true;
+			draw_mode = DrawModeStretched;
+			normal_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonNormal";
+			hover_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonHover";
+			pressed_image = "Art/2DArt/UIImages/Mods/all-the-commands/ButtonPressed";
+
+			begin Frame
+				id = sockets_button_edge;
+				location = 0, 0;
+				size = 227, 46;
+				mouse_enabled = false;
+				border = normal, "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeDown", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeAcross", "Art/2DArt/UIImages/Mods/all-the-commands/LineEdgeCorner";
+				border_position = inside;
+			end
+
+			begin Label
+				id = sockets_label;
+				location = 0, 0;
+				size = 227, 46;
+				auto_size = false;
+				text_align = MiddleCentre;
+				font = Fonts.SmallNormalSC;
+				foreground_colour = rgb( 255, 246, 238 );
+				mouse_enabled = false;
+				text = "Sockets";
 			end
 		end
 

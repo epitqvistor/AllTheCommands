@@ -59,6 +59,32 @@ public sealed class FoulbornFreeDraftTests
     }
 
     [Fact]
+    public void The_mirrored_state_is_switched_without_touching_the_others()
+    {
+        var draft = FreeRare();
+        draft.States.AddRange(["Mirrored", "shaper"]);
+        Assert.True(draft.Mirrored);
+        draft.Mirrored = false;
+        Assert.False(draft.Mirrored);
+        Assert.Equal(["shaper"], draft.ToSpec().States!);
+        draft.Mirrored = true;
+        draft.Mirrored = true;
+        Assert.Equal(["shaper", "mirrored"], draft.ToSpec().States!);
+        Assert.Equal(["shaper", "mirrored"], draft.ToCode().States);
+    }
+
+    [Fact]
+    public void A_harvest_enchantment_keeps_its_own_values()
+    {
+        var draft = FreeRare();
+        var info = Mod("HarvestAlternateArmourQualityIncreasedLife", 3, 5) with { Stats = [new("local_maximum_life_per_2%_quality", 1, 1)] };
+        var added = draft.Add(info, FoulbornPool.AnyEnchant, null, new Random(1));
+        Assert.Equal([1], draft.ParseValues(added, "1", out _)!);
+        Assert.Null(draft.ParseValues(added, "2", out var error));
+        Assert.Contains("outside 1 to 1", error);
+    }
+
+    [Fact]
     public void Spec_and_preset_carry_free_vestigial_and_forced_foulborn()
     {
         var draft = FreeRare();

@@ -63,6 +63,17 @@ public sealed class FoulbornDraft
     /// <summary>Free mode: mirrored, split, synthesised and influences (<see cref="FoulbornStates"/>).</summary>
     public List<string> States { get; } = [];
 
+    /// <summary>Free mode: the item is mirrored (one of <see cref="States"/>). Harvest and most currency refuse such an item.</summary>
+    public bool Mirrored
+    {
+        get => States.Contains("mirrored", StringComparer.OrdinalIgnoreCase);
+        set
+        {
+            States.RemoveAll(s => s.Equals("mirrored", StringComparison.OrdinalIgnoreCase));
+            if (value) States.Add("mirrored");
+        }
+    }
+
     /// <summary>Free mode: the sockets ("RRGB BB"), or empty for the base's own.</summary>
     public string Sockets { get; set; } = "";
 
@@ -268,6 +279,10 @@ public sealed class FoulbornDraft
         return candidates.Count == 1 ? candidates[0] : null;
     }
 
+    /// <summary>Free mode takes any value, but a Harvest enchantment keeps its own (the server checks it too).</summary>
+    static (int Low, int High) FreeBounds(DraftMod mod, int stat) => mod.IsEnchant && FoulbornProtocol.IsHarvestEnchant(mod.Info)
+        ? (mod.Info.Stats[stat].Min, mod.Info.Stats[stat].Max) : (-FreeValueLimit, FreeValueLimit);
+
     string SlotLine(int slot)
     {
         var mod = Mods.FirstOrDefault(m => m.Role is FoulbornRole.Original or FoulbornRole.Mutated && m.Slot == slot);
@@ -356,7 +371,7 @@ public sealed class FoulbornDraft
         if (own is not null && own.Values.Count == mod.Info.Stats.Count && own.Values.Select((v, i) =>
         {
             // A value that stays as it is needs no check: the item has it already.
-            var (low, high) = Free ? (-FreeValueLimit, FreeValueLimit) : Bounds(mod, i);
+            var (low, high) = Free ? FreeBounds(mod, i) : Bounds(mod, i);
             return (v >= low && v <= high) || (i < mod.Values.Length && v == mod.Values[i]);
         }).All(ok => ok))
         {
@@ -377,7 +392,8 @@ public sealed class FoulbornDraft
         }
         if (replaceable) Mods.Insert(at, mod);
         if (own is not null && others.Count == 0)
-            return (null, read with { Problem = Free ? $"Values go up to {FreeValueLimit}." : "That value is out of range (Free mode takes any). It rolls:",
+            return (null, read with { Problem = mod.IsEnchant && FoulbornProtocol.IsHarvestEnchant(mod.Info) ? "A Harvest enchantment keeps its own values."
+                : Free ? $"Values go up to {FreeValueLimit}." : "That value is out of range (Free mode takes any). It rolls:",
                 Suggestions = Free ? [] : [string.Join(" / ", mod.Info.Lines)] });
         return (null, !replaceable && own is null
             ? read with { Problem = "It is the item's own: only its numbers can change (Free mode takes anything)." } : problems[0]);
@@ -474,7 +490,7 @@ public sealed class FoulbornDraft
                 error = $"\"{parts[i]}\" is not a whole number.";
                 return null;
             }
-            var (low, high) = Free ? (-FreeValueLimit, FreeValueLimit) : Bounds(mod, i);
+            var (low, high) = Free ? FreeBounds(mod, i) : Bounds(mod, i);
             if (values[i] < low || values[i] > high)
             {
                 error = $"{values[i]} is outside {low} to {high}.";
