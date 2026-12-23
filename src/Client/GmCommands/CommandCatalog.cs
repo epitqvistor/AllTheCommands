@@ -8,7 +8,8 @@ namespace DualMod.AllTheCommands.Client.GmCommands;
 /// always comes from the server (<see cref="CatalogResponse"/>: every command the player can type, from the Gateway, its
 /// modules and the mods); this only dresses them. Parameters follow each command's own argument parsing, mostly in
 /// LocalExile-Mods/mods/gm-commands (GmCommands.cs, Rules.*.cs). A command the server reports that is not described here
-/// still appears, under <see cref="Other"/>, with one free-text arguments box.
+/// still appears, under <see cref="Other"/>, with one free-text arguments box; another mod's is under
+/// <see cref="Mods"/> instead, read from its usage (<see cref="ModCommands"/>).
 /// </summary>
 public static class CommandCatalog
 {
@@ -32,11 +33,13 @@ public static class CommandCatalog
     public const string PlayerInfo = "Player Info & Social";
     public const string Diagnostics = "Diagnostics";
     public const string Server = "Server & Mods";
+    /// <summary>What other mods add and this catalog does not describe.</summary>
+    public const string Mods = "Mods";
     public const string Other = "Other";
 
     /// <summary>Category display order.</summary>
     public static readonly IReadOnlyList<string> CategoryOrder =
-        [Custom, Character, Items, Jewels, Monsters, Travel, Stats, TestHits, Quests, Objects, Stash, Panels, PlayerInfo, Trials, Diagnostics, Server, Other];
+        [Custom, Character, Items, Jewels, Monsters, Travel, Stats, TestHits, Quests, Objects, Stash, Panels, PlayerInfo, Trials, Diagnostics, Server, Mods, Other];
 
     private static readonly ParamSpec[] None = [];
 
@@ -691,6 +694,9 @@ public static class CommandCatalog
     /// <summary>The command names this catalog describes by hand.</summary>
     public static IReadOnlyCollection<string> DescribedNames => Meta.Keys;
 
+    /// <summary>Whether this catalog describes the command by hand.</summary>
+    public static bool IsDescribed(string name) => Meta.ContainsKey(name);
+
     /// <summary>/cluster_jewel's values (size, passives, sockets, theme, notables, passive affixes) with the size's default passive and
     /// socket counts put in where a later argument needs them.</summary>
     internal static IReadOnlyList<string> ClusterJewelDefaults(IReadOnlyList<string> values)
@@ -705,16 +711,20 @@ public static class CommandCatalog
         return filled;
     }
 
-    /// <summary>Dresses the server's commands, sorted by category order, then title.</summary>
+    /// <summary>Dresses the server's commands, sorted by category order, then title; <see cref="Mods"/> keeps the order of
+    /// <see cref="ModCommands.Build"/>, by mod.</summary>
     public static IReadOnlyList<CommandEntry> Build(IEnumerable<CommandInfo> commands) =>
         [.. commands
+            .Where(c => !ModCommands.IsListed(c))
             .Select(Describe)
+            .Concat(ModCommands.Build(commands))
             .OrderBy(e => CategoryIndex(e.Category))
-            .ThenBy(e => e.Title, StringComparer.OrdinalIgnoreCase)];
+            .ThenBy(e => e.Mod.Length > 0 ? string.Empty : e.Title, StringComparer.OrdinalIgnoreCase)];
 
-    /// <summary>Whether two server catalogs list the same commands, in the same order, with the same usage and arguments.</summary>
+    /// <summary>Whether two server catalogs list the same commands, in the same order, with the same usage, arguments and mod.</summary>
     public static bool SameCommands(IReadOnlyList<CommandInfo> a, IReadOnlyList<CommandInfo> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Name == p.Second.Name && p.First.Usage == p.Second.Usage
+            && p.First.ModId == p.Second.ModId && p.First.ModName == p.Second.ModName
             && p.First.ArgumentKinds.SequenceEqual(p.Second.ArgumentKinds));
 
     public static int CategoryIndex(string category)

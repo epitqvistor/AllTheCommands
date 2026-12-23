@@ -451,8 +451,8 @@ def gm_tab(W, LW, SW, suffix):
             for i, text in enumerate(('Your own list of commands.', 'Open a command and click', 'Add to Quick access.')):
                 label(f'quick_empty_{i}', 24, 96 + 36 * i, SW - 48, 36, text, NORMAL, MUTED)
         # Tall enough for every category and the root's last child, so it draws over the panels below it.
-        with popup('category_popup', 920, 70, 424, 18 * ROW + 10):
-            frame('category_popup_host', 0, 5, 424, 18 * ROW).leaf()
+        with popup('category_popup', 920, 70, 424, 19 * ROW + 10):
+            frame('category_popup_host', 0, 5, 424, 19 * ROW).leaf()
         drop_popup()
     save(f'GmCommandsTab{suffix}.ui', 'GM Commands tab layout.')
 

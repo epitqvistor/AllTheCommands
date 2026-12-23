@@ -149,6 +149,18 @@ public sealed record CommandEntry(
     bool Destructive,
     Func<IReadOnlyList<string>, string?>? Validate)
 {
+    /// <summary>Words always sent between the name and the values, for one form of a command (<c>next implicit</c>).</summary>
+    public string Fixed { get; init; } = string.Empty;
+
+    /// <summary>What tells the entry from every other one: the name, with more for the further forms of a command.</summary>
+    public string Key { get; init; } = Name;
+
+    /// <summary>What the list shows at the row's right end.</summary>
+    public string Note { get; init; } = "/" + Name;
+
+    /// <summary>The mod that added the command, for one in <see cref="CommandCatalog.Mods"/>; empty for the rest.</summary>
+    public string Mod { get; init; } = string.Empty;
+
     /// <summary>See <see cref="CommandMeta.FillDefaults"/>.</summary>
     public Func<IReadOnlyList<string>, IReadOnlyList<string>>? FillDefaults { get; init; }
 
@@ -161,7 +173,7 @@ public sealed record CommandEntry(
     /// <summary>Whether the command matches every word of a search query (name, title, category, description).</summary>
     /// <summary>How well the query matches the command, fzf style (see <see cref="FuzzySearch"/>), or null; an empty
     /// query matches every command.</summary>
-    public int? Score(FuzzySearch search) => search.Score("/" + Name, Title, Category, Description);
+    public int? Score(FuzzySearch search) => search.Score(Note, Title, Mod.Length > 0 ? $"{Category} {Mod}" : Category, Description);
 
     public bool Matches(string query) => Score(FuzzySearch.Parse(query)) is not null;
 }

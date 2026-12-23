@@ -5005,7 +5005,7 @@ begin Frame
 	begin Frame
 		id = category_popup;
 		location = 920, 70;
-		size = 424, 658;
+		size = 424, 694;
 		visible = false;
 		background = "Art/2DArt/UIImages/Mods/all-the-commands/Panel", tile;
 		mouse_enabled = true;
@@ -5015,7 +5015,7 @@ begin Frame
 		begin Frame
 			id = category_popup_host;
 			location = 0, 5;
-			size = 424, 648;
+			size = 424, 684;
 		end
 	end
 

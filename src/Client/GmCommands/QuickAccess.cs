@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace DualMod.AllTheCommands.Client.GmCommands;
 
 /// <summary>
-/// The commands the player put in Quick access, by name in the order they were added, in one JSON file outside the mod's
+/// The commands the player put in Quick access, by <see cref="CommandEntry.Key"/> in the order they were added, in one JSON file outside the mod's
 /// folder (a reinstall replaces that folder): %LOCALAPPDATA%\LocalExile\all-the-commands\quick-access.json.
 /// </summary>
 public sealed class QuickAccess(string path)
@@ -24,7 +24,7 @@ public sealed class QuickAccess(string path)
 
     /// <summary>The chosen commands the server has. One of a mod that is off now stays in the file.</summary>
     public IReadOnlyList<CommandEntry> Of(IReadOnlyList<CommandEntry> commands) =>
-        [.. Names.Select(n => commands.FirstOrDefault(c => c.Name == n)).OfType<CommandEntry>()];
+        [.. Names.Select(n => commands.FirstOrDefault(c => c.Key == n)).OfType<CommandEntry>()];
 
     /// <summary>Adds the command at the end, or takes it out. False when it could not be saved (nothing changes then).</summary>
     public bool Toggle(string name)
