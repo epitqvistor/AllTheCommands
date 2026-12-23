@@ -60,6 +60,9 @@ public static class AllTheCommandsProtocol
     /// <summary>This mod's own command that adds Hiveblood for the Genesis Tree.</summary>
     public const string HivebloodCommand = "hiveblood";
 
+    /// <summary>This mod's own command that turns normal stash tabs into premium ones.</summary>
+    public const string StashUpgradeCommand = "stash_upgrade";
+
     /// <summary>Longest argument string the server accepts for one command (room for a pasted item JSON).</summary>
     public const int MaxArgumentsLength = 1024;
 

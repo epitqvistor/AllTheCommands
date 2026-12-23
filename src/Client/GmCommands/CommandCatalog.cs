@@ -92,6 +92,11 @@ public static class CommandCatalog
             Description = "Adds Hiveblood for the Genesis Tree, saved for the league. Empty fills it to the top.",
             Params = [ParamSpec.Number("Amount", optional: true, min: 1, max: 100000)],
         },
+        [AllTheCommandsProtocol.StashUpgradeCommand] = new(Custom, "Upgrade Stash Tabs")
+        {
+            Description = "Turns the open normal stash tab, or all of them, into premium tabs; items stay. Cannot be undone. In chat a tab's name works too.",
+            Params = [ParamSpec.OptionalChoice("Tab", "Open tab", "all")],
+        },
         [AllTheCommandsProtocol.VoidstonesCommand] = new(Custom, "Give Voidstones")
         {
             Description = "Puts the Voidstones not yet socketed into the inventory; click one to socket it on the Atlas.",

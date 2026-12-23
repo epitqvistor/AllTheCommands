@@ -1,0 +1,54 @@
+using DualMod.AllTheCommands.Server;
+using Xunit;
+
+namespace Server.Tests;
+
+public sealed class StashUpgradeTests
+{
+    static readonly StashUpgrade.Tab[] Tabs =
+    [
+        new("1", 0, true), new("My Loot", 0, true), new("Premium", 1, true), new("Quad", 7, true),
+        new("my loot", 0, true), new("gone", 0, false), new("Folder", 16, true),
+    ];
+
+    static IReadOnlyList<int> Select(int open, out string? why, params string[] args) =>
+        StashUpgrade.Select(Tabs, open, StashUpgrade.Parse(args), out why);
+
+    [Fact]
+    public void All_takes_every_shown_normal_tab()
+    {
+        Assert.Equal([0, 1, 4], Select(2, out string? why, "ALL"));
+        Assert.Null(why);
+    }
+
+    [Fact]
+    public void No_argument_takes_the_open_tab() => Assert.Equal([1], Select(1, out _));
+
+    [Fact]
+    public void A_name_with_spaces_takes_every_normal_tab_of_it() => Assert.Equal([1, 4], Select(0, out _, "My", "Loot"));
+
+    [Theory]
+    [InlineData(2, "Premium\" is not a normal tab")]
+    [InlineData(0, "is not a normal tab", "quad")]
+    [InlineData(0, "No stash tab is called \"nope\"", "nope")]
+    [InlineData(0, "No stash tab is called \"gone\"", "gone")]
+    [InlineData(5, "Open the stash tab")]
+    [InlineData(99, "Open the stash tab")]
+    public void Says_why_nothing_is_upgraded(int open, string expected, params string[] args)
+    {
+        Assert.Empty(Select(open, out string? why, args));
+        Assert.Contains(expected, why);
+    }
+
+    [Fact]
+    public void All_with_no_normal_tab_left_says_so()
+    {
+        Assert.Empty(StashUpgrade.Select([new("Premium", 1, true)], 0, StashUpgrade.Parse(["all"]), out string? why));
+        Assert.Contains("no normal tab left", why);
+    }
+
+    /// <summary>A removed normal tab counts, as it does for the server.</summary>
+    [Fact]
+    public void Starter_names_without_a_normal_tab_are_kept() =>
+        Assert.Equal(["1", "4"], StashUpgrade.NamesToKeep([new("1", 1, true), new("2", 0, true), new("3", 0, false)], ["1", "2", "3", "4"]));
+}

@@ -5,12 +5,12 @@ namespace DualMod.AllTheCommands.Server;
 
 /// <summary>Every request handler of the server half, named after its request record (<c>FbBuildRequest</c> is
 /// <see cref="FbBuild"/>), plus <see cref="FbBuildFree"/>, a free-mode build, and this mod's own chat commands
-/// (<see cref="Voidstones"/>, <see cref="AtlasAll"/>, <see cref="AutoDoors"/>, <see cref="ShroudWalker"/>, <see cref="WaypointsReset"/>, <see cref="QuestsReset"/>, <see cref="RecipesUnlock"/>, <see cref="Wombgifts"/>, <see cref="Hiveblood"/>), typed or run from the window.</summary>
+/// (<see cref="Voidstones"/>, <see cref="AtlasAll"/>, <see cref="AutoDoors"/>, <see cref="ShroudWalker"/>, <see cref="WaypointsReset"/>, <see cref="QuestsReset"/>, <see cref="RecipesUnlock"/>, <see cref="Wombgifts"/>, <see cref="Hiveblood"/>, <see cref="StashUpgrade"/>), typed or run from the window.</summary>
 public enum Handler
 {
     Catalog, Values, Execute, Rolls, RollsBuild,
     FbClasses, FbBases, FbUniques, FbBaseDetail, FbUniqueDetail, FbMods, FbModLookup, FbModText, FbItemText, FbHeldItem, FbImport, FbBuild, FbBuildFree,
-    Voidstones, AtlasAll, AutoDoors, ShroudWalker, WaypointsReset, QuestsReset, RecipesUnlock, Wombgifts, Hiveblood,
+    Voidstones, AtlasAll, AutoDoors, ShroudWalker, WaypointsReset, QuestsReset, RecipesUnlock, Wombgifts, Hiveblood, StashUpgrade,
 }
 
 /// <summary>
@@ -62,6 +62,7 @@ public sealed class ServerAccess(ICommandHost host, bool enabled = true, Action<
         [Handler.RecipesUnlock] = "item",
         [Handler.Wombgifts] = "item",
         [Handler.Hiveblood] = "item",
+        [Handler.StashUpgrade] = "item",
     }.ToFrozenDictionary();
 
     /// <summary>Why nobody may use the window: the server's <c>enabled</c> setting is off. Null when it is on.</summary>

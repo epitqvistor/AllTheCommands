@@ -8,8 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Loose .cs files compiled by LocalExile's ModHost against the live Gateway and the Game module. -->
-    <Compile Remove="AllTheCommandsLocalExileEntry.cs;FoulbornGatewayHost.cs;UniqueRollsGatewayHost.cs;VoidstonesGatewayCommand.cs;AtlasAllGatewayCommand.cs;AutoDoorsGatewayCommand.cs;ShroudWalkerGatewayCommand.cs;CampaignResetGatewayCommand.cs;RecipeUnlockGatewayCommand.cs;BreachGiftsGatewayCommand.cs;CustomStatRowsGatewayHost.cs;GemGatewayCommand.cs" />
-    <None Include="AllTheCommandsLocalExileEntry.cs;FoulbornGatewayHost.cs;UniqueRollsGatewayHost.cs;VoidstonesGatewayCommand.cs;AtlasAllGatewayCommand.cs;AutoDoorsGatewayCommand.cs;ShroudWalkerGatewayCommand.cs;CampaignResetGatewayCommand.cs;RecipeUnlockGatewayCommand.cs;BreachGiftsGatewayCommand.cs;CustomStatRowsGatewayHost.cs;GemGatewayCommand.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Remove="AllTheCommandsLocalExileEntry.cs;FoulbornGatewayHost.cs;UniqueRollsGatewayHost.cs;VoidstonesGatewayCommand.cs;AtlasAllGatewayCommand.cs;AutoDoorsGatewayCommand.cs;ShroudWalkerGatewayCommand.cs;CampaignResetGatewayCommand.cs;RecipeUnlockGatewayCommand.cs;BreachGiftsGatewayCommand.cs;StashUpgradeGatewayCommand.cs;CustomStatRowsGatewayHost.cs;GemGatewayCommand.cs" />
+    <None Include="AllTheCommandsLocalExileEntry.cs;FoulbornGatewayHost.cs;UniqueRollsGatewayHost.cs;VoidstonesGatewayCommand.cs;AtlasAllGatewayCommand.cs;AutoDoorsGatewayCommand.cs;ShroudWalkerGatewayCommand.cs;CampaignResetGatewayCommand.cs;RecipeUnlockGatewayCommand.cs;BreachGiftsGatewayCommand.cs;StashUpgradeGatewayCommand.cs;CustomStatRowsGatewayHost.cs;GemGatewayCommand.cs" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Foulborn/foulborn-wiki.tsv" LogicalName="AllTheCommands.foulborn-wiki.tsv" />
     <EmbeddedResource Include="Foulborn/legacy-uniques.tsv" LogicalName="AllTheCommands.legacy-uniques.tsv" />
     <EmbeddedResource Include="Foulborn/crucible-stats.txt" LogicalName="AllTheCommands.crucible-stats.txt" />

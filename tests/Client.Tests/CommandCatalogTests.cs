@@ -104,6 +104,15 @@ public sealed partial class CommandCatalogTests
     }
 
     [Fact]
+    public void Stash_upgrade_takes_the_open_tab_or_all()
+    {
+        var entry = CommandCatalog.Describe(new CommandInfo(AllTheCommandsProtocol.StashUpgradeCommand, "/stash_upgrade", []));
+        Assert.Equal("Upgrade Stash Tabs", entry.Title);
+        Assert.Equal(CommandCatalog.Custom, entry.Category);
+        Assert.Equal(["", "all"], Assert.Single(entry.Params).Choices.Select(o => o.Token));
+    }
+
+    [Fact]
     public void Wombgifts_take_a_kind_a_count_and_an_optional_level()
     {
         var entry = CommandCatalog.Describe(new CommandInfo(AllTheCommandsProtocol.WombgiftsCommand, "/wombgifts", []));
@@ -134,7 +143,7 @@ public sealed partial class CommandCatalogTests
     [Fact]
     public void Custom_commands_have_their_own_section_listed_first()
     {
-        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.WaypointsResetCommand, AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand, AllTheCommandsProtocol.WombgiftsCommand, AllTheCommandsProtocol.HivebloodCommand, "alllabs"];
+        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.WaypointsResetCommand, AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand, AllTheCommandsProtocol.WombgiftsCommand, AllTheCommandsProtocol.HivebloodCommand, AllTheCommandsProtocol.StashUpgradeCommand, "alllabs"];
         Assert.Equal(own.Order(), CommandCatalog.DescribedNames
             .Where(n => CommandCatalog.Describe(new CommandInfo(n, "/" + n, [])).Category == CommandCatalog.Custom).Order());
         Assert.Equal("Custom commands", CommandCatalog.CategoryOrder[0]);
@@ -229,7 +238,7 @@ public sealed partial class CommandCatalogTests
         "alllabs", "ec", "letrade", "pob", "vfscarabs", "zoom", AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.AtlasAllCommand,
         AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.WaypointsResetCommand,
         AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand, AllTheCommandsProtocol.WombgiftsCommand,
-        AllTheCommandsProtocol.HivebloodCommand,
+        AllTheCommandsProtocol.HivebloodCommand, AllTheCommandsProtocol.StashUpgradeCommand,
     ];
 
     /// <summary>Every hand-described name is a command something really registers: gm-commands (checked against a
