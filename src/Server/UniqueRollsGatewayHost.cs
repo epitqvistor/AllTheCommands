@@ -19,7 +19,7 @@ using GameServer.Core.Protocol.Instance;
 
 public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Action<string> log) : IUniqueRollsHost
 {
-    public RollsResponse Describe(string connectionId, RollsRequest request)
+    public RollsResponse Describe(string connectionId, RollsRequest request, bool ownValues)
     {
         if (playerOf(connectionId) is not { } player)
             return new RollsResponse(request.RequestId, request.Unique, false, "The character is not in game.", []);
@@ -28,17 +28,46 @@ public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Actio
         if (catalog.UniqueDetail(request.Unique) is not { } detail)
             return new RollsResponse(request.RequestId, request.Unique, false, $"The server has no rolls for \"{request.Unique}\".", []);
 
-        var choices = Game.UniquesFor(player).Find(request.Unique) is { } definition ? Choices(definition) : null;
-        var mods = detail.Implicits.Select(m => Mod(m, "implicit"))
+        return new RollsResponse(request.RequestId, request.Unique, true, null,
+            ModsOf(catalog, items, detail, Game.UniquesFor(player).Find(request.Unique), player.Character.ClassRow, ownValues));
+    }
+
+    /// <summary>The unique's modifiers as the editor lists them; with <paramref name="ownValues"/> its explicits take any
+    /// value of <see cref="OwnValues.Range"/>, starting at the game's.</summary>
+    internal static List<RollMod> ModsOf(FoulbornGameCatalog catalog, ItemCatalog items, FbUniqueDetailResponse detail,
+        UniqueCatalog.Definition? definition, int playerClass, bool ownValues)
+    {
+        var choices = definition is not null ? Choices(definition) : null;
+        List<RollMod> mods = [.. detail.Implicits.Select(m => Mod(m, "implicit"))
             .Concat(detail.Explicits.Select(m => Mod(m, "explicit") with
             {
                 Options = IsNotableMod(items.Mods.ById(m.Id))
-                    ? NotableOptions(player.Character.ClassRow)
+                    ? NotableOptions(playerClass)
                     : Options(catalog, items.Mods, choices, m.Id),
-            }))
-            .ToList();
-        return new RollsResponse(request.RequestId, request.Unique, true, null, mods);
+            }))];
+        return ownValues ? [.. mods.Select(m => m.Section == "explicit" ? Typed(catalog, m) : m)] : mods;
     }
+
+    static RollMod Typed(FoulbornGameCatalog catalog, RollMod mod)
+    {
+        var (lines, values) = Typed(catalog, mod.Id, mod.Lines, mod.Values);
+        return mod with
+        {
+            Lines = lines,
+            Values = values,
+            Options = mod.Options is null ? null : [.. mod.Options.Select(o =>
+            {
+                var (optionLines, optionValues) = Typed(catalog, o.Id, o.Lines, o.Values);
+                return new RollChoice(o.Id, optionLines, optionValues);
+            })],
+        };
+    }
+
+    /// <summary>The wording and values of a modifier whose values are typed: the wider ranges, the same start values.</summary>
+    static (IReadOnlyList<string> Lines, IReadOnlyList<RollValue> Values) Typed(FoulbornGameCatalog catalog, string id,
+        IReadOnlyList<string> lines, IReadOnlyList<RollValue> values) =>
+        (catalog.Word(RollChoices.ModOf(id), "option", OwnValues.Range) is { Lines.Count: > 0 } info ? info.Lines : lines,
+            [.. values.Select(v => v with { Min = OwnValues.Range(v.Stat).Min, Max = OwnValues.Range(v.Stat).Max })]);
 
     static RollMod Mod(FbModInfo info, string section) =>
         new(info.Id, section, info.Lines, Values(info, null));
@@ -117,7 +146,7 @@ public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Actio
             ? [.. mod.Stats.Select(s => s.Id == Stat.LocalJewelVariableRingRadiusValue ? value : (int?)null)]
             : null;
 
-    public async Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, CancellationToken cancellationToken)
+    public async Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, bool ownValues, CancellationToken cancellationToken)
     {
         RollsBuildResponse Fail(string message) => new(request.RequestId, request.Unique, false, message);
         if (playerOf(connectionId) is not { } player)
@@ -130,6 +159,26 @@ public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Actio
             || items.ByHash(item.TypeHash) is not { } type)
             return Fail($"The server cannot make \"{request.Unique}\".");
 
+        if (WithRolls(items, uniques, definition, item, player.Character.ClassRow, request, ownValues, out string error) is not { } made)
+            return Fail(error);
+        item = made;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var inventory = Game.ItemsOf(player);
+        if (inventory.FreeCell(PlayerInventories.MainInventory, type.Width, type.Height, Game.ShapeOf) is not { } cell)
+            return Fail($"No room in the inventory for a {type.Width}x{type.Height} item.");
+        var added = inventory.Put(PlayerInventories.MainInventory, new InventoryItem(inventory.NewItemId(), cell.X, cell.Y, item));
+        await Program.Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
+            inventory.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: rolls {request.Unique}");
+        log($"Unique rolls: {request.Unique} for {player.Character.Name}");
+        return new RollsBuildResponse(request.RequestId, request.Unique, true, $"{request.Unique} is in your inventory.");
+    }
+
+    /// <summary>The unique with the chosen affixes and values, or null and why not.</summary>
+    internal static Item? WithRolls(ItemCatalog items, UniqueCatalog uniques, UniqueCatalog.Definition definition, Item item,
+        int playerClass, RollsBuildRequest request, bool ownValues, out string error)
+    {
+        error = "";
         // The implicits, then the explicits, each as UniqueDetail lists them (a modifier missing from the data is not
         // listed there either); request.Values holds one list per listed modifier.
         var rolls = uniques.RollsOf(item);
@@ -138,16 +187,22 @@ public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Actio
             .Where(m => items.Mods.ByHash(m.Hash) is not null)
             .ToList();
         if (request.Values.Count != listed.Count)
-            return Fail("The modifiers changed; pick the unique again.");
+        {
+            error = "The modifiers changed; pick the unique again.";
+            return null;
+        }
 
         // The chosen affixes: each row only to one of its own options (the pools Describe offered), none twice.
         var choices = Choices(definition);
         List<string> rolledIds = [.. listed.Select(m => items.Mods.ByHash(m.Hash)!.Id)];
         List<IReadOnlyList<string>?> options = [.. listed.Select((m, k) => m.Section != ModSection.Explicit ? null
-            : IsNotableMod(items.Mods.ByHash(m.Hash)) ? NotableOptions(player.Character.ClassRow)?.Select(o => o.Id).ToList()
+            : IsNotableMod(items.Mods.ByHash(m.Hash)) ? NotableOptions(playerClass)?.Select(o => o.Id).ToList()
             : choices is not null ? RollChoices.PoolOf(rolledIds[k], choices.Pools) : null)];
         if (RollChoices.Validate(rolledIds, request.ModIds, options) is { } choiceError)
-            return Fail(choiceError);
+        {
+            error = choiceError;
+            return null;
+        }
         var effective = RollChoices.Effective(rolledIds, request.ModIds);
 
         var chosen = new Dictionary<ItemMod, ItemMod>(ReferenceEqualityComparer.Instance);
@@ -161,7 +216,10 @@ public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Actio
             }
             bool swapped = effective[k] != rolledIds[k];
             if (items.Mods.ById(RollChoices.ModOf(effective[k])) is not { } mod)
-                return Fail($"The server has no affix {effective[k]}.");
+            {
+                error = $"The server has no affix {effective[k]}.";
+                return null;
+            }
             IReadOnlyList<int> wanted = request.Values[k];
             int[] values = swapped ? mod.MaxValues().ToArray() : original.Values.ToArray();
             int?[]? fixedValues = swapped && choices is not null ? FixedRing(effective[k], choices, items.Mods) : null;
@@ -173,22 +231,13 @@ public sealed class UniqueRollsGatewayHost(Func<string, Player?> playerOf, Actio
                     continue;
                 }
                 if (i >= wanted.Count) continue;
-                var (min, max) = (swapped ? null : rolls?.Invoke(mod, original.Section, i)) ?? mod.RangeAt(i);
+                var (min, max) = ownValues && original.Section == ModSection.Explicit ? OwnValues.Range(mod.Stats[i].Name)
+                    : (swapped ? null : rolls?.Invoke(mod, original.Section, i)) ?? mod.RangeAt(i);
                 values[i] = Math.Clamp(wanted[i], Math.Min(min, max), Math.Max(min, max));
             }
             chosen[original] = swapped ? new ItemMod(original.Section, mod.Hash, values) : original with { Values = values };
         }
-        item = item with { Mods = [.. item.Mods.Select(m => chosen.TryGetValue(m, out var c) ? c : m)] };
-
-        cancellationToken.ThrowIfCancellationRequested();
-        var inventory = Game.ItemsOf(player);
-        if (inventory.FreeCell(PlayerInventories.MainInventory, type.Width, type.Height, Game.ShapeOf) is not { } cell)
-            return Fail($"No room in the inventory for a {type.Width}x{type.Height} item.");
-        var added = inventory.Put(PlayerInventories.MainInventory, new InventoryItem(inventory.NewItemId(), cell.X, cell.Y, item));
-        await Program.Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.MainInventory),
-            inventory.NextRevision(PlayerInventories.MainInventory), [], [added]), $"0x00bf inventory 1: rolls {request.Unique}");
-        log($"Unique rolls: {request.Unique} for {player.Character.Name}");
-        return new RollsBuildResponse(request.RequestId, request.Unique, true, $"{request.Unique} is in your inventory.");
+        return item with { Mods = [.. item.Mods.Select(m => chosen.TryGetValue(m, out var c) ? c : m)] };
     }
 
     // The same seed per name as the Foulborn Creator's CreateUnique (FoulbornGatewayHost.cs), so a unique that rolls which

@@ -8,7 +8,8 @@ namespace DualMod.AllTheCommands.Server;
 /// </summary>
 public interface IUniqueRollsHost
 {
-    RollsResponse Describe(string connectionId, RollsRequest request);
+    /// <param name="ownValues">The player may type values out of the game's ranges (<see cref="OwnValues"/>).</param>
+    RollsResponse Describe(string connectionId, RollsRequest request, bool ownValues);
 
-    Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, CancellationToken cancellationToken);
+    Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, bool ownValues, CancellationToken cancellationToken);
 }

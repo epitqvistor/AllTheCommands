@@ -38,15 +38,17 @@ public sealed class HandlerCommandsTests
     private sealed class Counting : IFoulbornHost, IUniqueRollsHost
     {
         public int Calls { get; private set; }
+        public List<bool> OwnValues { get; } = [];
 
         public IFoulbornCatalog? CatalogFor(string connectionId, out string? error) { Calls++; error = "no data"; return null; }
         public Task<FbBuildOutcome> BuildAsync(string connectionId, FoulbornPlan plan, bool deliver, CancellationToken cancellationToken) { Calls++; throw new NotSupportedException(); }
         public Task<FbBuildOutcome> SimpleAsync(string connectionId, FoulbornItemCode code, CancellationToken cancellationToken) { Calls++; throw new NotSupportedException(); }
         public FoulbornItemCode? Held(string connectionId, out uint itemId, out string? error) { Calls++; itemId = 0; error = "nothing held"; return null; }
-        public RollsResponse Describe(string connectionId, RollsRequest request) { Calls++; return new(request.RequestId, request.Unique, true, null, []); }
-        public Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, CancellationToken cancellationToken)
+        public RollsResponse Describe(string connectionId, RollsRequest request, bool ownValues) { Calls++; OwnValues.Add(ownValues); return new(request.RequestId, request.Unique, true, null, []); }
+        public Task<RollsBuildResponse> BuildAsync(string connectionId, RollsBuildRequest request, bool ownValues, CancellationToken cancellationToken)
         {
             Calls++;
+            OwnValues.Add(ownValues);
             return Task.FromResult(new RollsBuildResponse(request.RequestId, request.Unique, true, "made"));
         }
     }
@@ -78,6 +80,21 @@ public sealed class HandlerCommandsTests
         Assert.Equal("item", ServerAccess.Commands[Handler.RollsBuild]);
         Assert.Equal("item_give", ServerAccess.Commands[Handler.FbBuildFree]);
         Assert.Equal("item_give", ServerAccess.Commands[Handler.FbImport]);
+    }
+
+    [Theory]
+    [InlineData("Split Personality", true, true)]
+    [InlineData("Split Personality", false, false)]
+    [InlineData("Watcher's Eye", true, false)]
+    public async Task Typed_roll_values_need_item_give_and_a_unique_that_takes_them(string unique, bool give, bool expected)
+    {
+        var table = give ? new Table("item", "item_give") : new Table("item");
+        var host = new Counting();
+        var mod = new AllTheCommandsServerMod(new ClientBridgeHost(new NullSink()), table, access: new ServerAccess(table));
+
+        Assert.True(mod.DescribeRolls(host, "c1", new RollsRequest(1, unique)).Found);
+        Assert.True((await mod.BuildRollsAsync(host, "c1", new RollsBuildRequest(2, unique, []), default)).Success);
+        Assert.Equal([expected, expected], host.OwnValues);
     }
 
     [Fact]

@@ -30,9 +30,10 @@ public sealed class ServerAccess(ICommandHost host, bool enabled = true, Action<
     /// <summary>The chat command each handler needs, in one place. Making an item needs /item; a free-mode item (any
     /// modifiers, values out of the game's ranges) and an imported item code (always free mode) need /item_give, which
     /// gives an item as composed. Reading the Item Creator's and the roll editor's data needs /item, as they exist only
-    /// to make items. /voidstones gives items, so it needs /item; /atlas_all sets saved quest flags and completes the
-    /// Atlas, a GM action with no chat command of its own, so it needs /item too, as the window's other GM actions;
-    /// /auto_doors, /shroud_walker, /waypoints_reset and /quests_reset likewise.</summary>
+    /// to make items; the roll editor's typed values (OwnValues) are offered only with FbBuildFree's command. /voidstones
+    /// gives items, so it needs /item; /atlas_all sets saved quest flags and completes the Atlas, a GM action with no chat
+    /// command of its own, so it needs /item too, as the window's other GM actions; /auto_doors, /shroud_walker,
+    /// /waypoints_reset and /quests_reset likewise.</summary>
     public static readonly IReadOnlyDictionary<Handler, string> Commands = new Dictionary<Handler, string>
     {
         [Handler.Catalog] = OwnTable,
