@@ -35,6 +35,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
     private IDisposable? _recipesUnlock;
     private IDisposable? _wombgifts;
     private IDisposable? _hiveblood;
+    private IDisposable? _stashUpgrade;
     private IDisposable? _customStatRows;
     private IDisposable? _gems;
 
@@ -78,7 +79,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         // AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, ShroudWalkerGatewayCommand.cs, CampaignResetGatewayCommand.cs,
         // RecipeUnlockGatewayCommand.cs).
         // Typed or run from the window, they follow the window's rules: only with enabled on, and only for a player whose
-        // chat command table passes ServerAccess (Handler.Voidstones, Handler.AtlasAll, Handler.AutoDoors, Handler.ShroudWalker, Handler.WaypointsReset, Handler.QuestsReset, Handler.RecipesUnlock, Handler.Wombgifts, Handler.Hiveblood).
+        // chat command table passes ServerAccess (Handler.Voidstones, Handler.AtlasAll, Handler.AutoDoors, Handler.ShroudWalker, Handler.WaypointsReset, Handler.QuestsReset, Handler.RecipesUnlock, Handler.Wombgifts, Handler.Hiveblood, Handler.StashUpgrade).
         if (settings.Enabled)
         {
             _voidstones = VoidstonesGatewayCommand.Register(mod.Manifest.Id, access);
@@ -91,6 +92,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
             _recipesUnlock = RecipeUnlockGatewayCommand.Register(mod.Manifest.Id, access);
             _wombgifts = BreachGiftsGatewayCommand.RegisterWombgifts(mod.Manifest.Id, access, mod.Log);
             _hiveblood = BreachGiftsGatewayCommand.RegisterHiveblood(mod.Manifest.Id, access, mod.Log);
+            _stashUpgrade = StashUpgradeGatewayCommand.Register(mod.Manifest.Id, access, mod.Log);
             // /gem and gem codes up to level 40, 100% quality (GemGatewayCommand.cs), where the player has /gem already.
             _gems = GemGatewayCommand.Register(mod.Manifest.Id, mod.Log);
         }
@@ -131,6 +133,8 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         _gems = null;
         _hiveblood?.Dispose();
         _hiveblood = null;
+        _stashUpgrade?.Dispose();
+        _stashUpgrade = null;
         _autoDoors?.Dispose();
         _autoDoors = null;
         _atlasAll?.Dispose();
@@ -206,6 +210,10 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
             lock (replies)
                 return new CommandRunResult(handled, [.. replies]);
         }
+
+        public IEnumerable<ValueOption>? GetValues(string connectionId, string kind) =>
+            !kind.Equals(AllTheCommandsProtocol.StashTabKind, StringComparison.OrdinalIgnoreCase) ? GetValues(kind)
+                : PlayerOf(connectionId) is { } player ? StashUpgradeGatewayCommand.Choices(player).Select(c => new ValueOption(c.Value, c.Detail)) : null;
 
         public IEnumerable<ValueOption>? GetValues(string kind)
         {

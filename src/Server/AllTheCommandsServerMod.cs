@@ -96,7 +96,7 @@ public sealed class AllTheCommandsServerMod : IDisposable
             return None();
         try
         {
-            return _access.Refusal(connectionId, Handler.Values) is null ? RankValues(request, kind, query) : None();
+            return _access.Refusal(connectionId, Handler.Values) is null ? RankValues(connectionId, request, kind, query) : None();
         }
         catch (Exception ex)
         {
@@ -105,10 +105,10 @@ public sealed class AllTheCommandsServerMod : IDisposable
         }
     }
 
-    private ValuesResponse RankValues(ValuesRequest request, string kind, string query)
+    private ValuesResponse RankValues(string connectionId, ValuesRequest request, string kind, string query)
     {
         int limit = Math.Clamp(request.Limit, 1, AllTheCommandsProtocol.MaxValues(kind));
-        if (_host.GetValues(kind) is not { } all)
+        if (_host.GetValues(connectionId, kind) is not { } all)
             return new ValuesResponse(request.RequestId, kind, query, [], 0);
 
         // Best first: exact, then prefix, then contains (value or detail); alphabetical inside each rank.

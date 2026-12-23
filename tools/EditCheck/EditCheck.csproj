@@ -21,6 +21,7 @@
     <Compile Include="..\..\src\Server\AutoDoorsGatewayCommand.cs" Link="AutoDoorsGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\ShroudWalkerGatewayCommand.cs" Link="ShroudWalkerGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\BreachGiftsGatewayCommand.cs" Link="BreachGiftsGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\StashUpgradeGatewayCommand.cs" Link="StashUpgradeGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CampaignResetGatewayCommand.cs" Link="CampaignResetGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\RecipeUnlockGatewayCommand.cs" Link="RecipeUnlockGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CustomStatRowsGatewayHost.cs" Link="CustomStatRowsGatewayHost.cs" />
@@ -29,6 +30,7 @@
     <Compile Include="AutoDoorsTests.cs" />
     <Compile Include="ShroudWalkerTests.cs" />
     <Compile Include="BreachGiftsTests.cs" />
+    <Compile Include="StashUpgradeTests.cs" />
     <Compile Include="GemTests.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -49,6 +51,15 @@
     <Reference Include="game"><HintPath>$(LocalExileGameDll)</HintPath></Reference>
     <Reference Include="uniquebelts"><HintPath>$(LocalExileGameDll)\..\..\..\Item\UniqueBelts\bin\uniquebelts.dll</HintPath></Reference>
     <Reference Include="breach"><HintPath>$(LocalExileGameDll)\..\..\..\Content\Breach\bin\breach.dll</HintPath></Reference>
+    <Reference Include="GameServer.Storage"><HintPath>$(LocalExileGatewayBin)\GameServer.Storage.dll</HintPath></Reference>
+    <Reference Include="SQLitePCLRaw.batteries_v2"><HintPath>$(LocalExileGatewayBin)\SQLitePCLRaw.batteries_v2.dll</HintPath></Reference>
+    <Reference Include="SQLitePCLRaw.provider.e_sqlite3"><HintPath>$(LocalExileGatewayBin)\SQLitePCLRaw.provider.e_sqlite3.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Data.Sqlite"><HintPath>$(LocalExileGatewayBin)\Microsoft.Data.Sqlite.dll</HintPath></Reference>
     <Reference Include="GameServer.Core"><HintPath>$(LocalExileGatewayBin)\GameServer.Core.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- StashUpgradeTests opens a real save database (its own) and the game data. -->
+    <None Include="$(LocalExileGatewayBin)\runtimes\win-x64\native\e_sqlite3.dll" Link="e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="LocalExileRoot" Value="$([System.IO.Path]::GetFullPath('$(LocalExileGatewayBin)\..\..\..\..\..'))" />
   </ItemGroup>
 </Project>

@@ -28,6 +28,8 @@ public static class AllTheCommandsProtocol
     public const string UniqueJewelKind = "unique_jewel";
     public const string RadiusJewelKind = "radius_jewel";
     public const string TimelessConquerorKind = "timeless_conqueror";
+    /// <summary>The names of the player's stash tabs that /stash_upgrade can change.</summary>
+    public const string StashTabKind = "stash_tab";
     public const string PanelWindowId = "all_the_commands_panel";
     /// <summary>The HUD menu row's id (unique within this mod).</summary>
     public const string MenuEntryId = "panel";
@@ -60,6 +62,9 @@ public static class AllTheCommandsProtocol
     /// <summary>This mod's own command that adds Hiveblood for the Genesis Tree.</summary>
     public const string HivebloodCommand = "hiveblood";
 
+    /// <summary>This mod's own command that turns stash tabs into premium or quad ones.</summary>
+    public const string StashUpgradeCommand = "stash_upgrade";
+
     /// <summary>Longest argument string the server accepts for one command (room for a pasted item JSON).</summary>
     public const int MaxArgumentsLength = 1024;
 
@@ -74,7 +79,7 @@ public static class AllTheCommandsProtocol
     public static int MaxValues(string kind) => kind.ToLowerInvariant() switch
     {
         KeystoneKind or ClusterThemeKind or ClusterNotableKind or ClusterAffixKind or UniqueJewelKind or RadiusJewelKind
-            or TimelessKind or TimelessConquerorKind => MaxJewelValuesPerRequest,
+            or TimelessKind or TimelessConquerorKind or StashTabKind => MaxJewelValuesPerRequest,
         _ => MaxValuesPerRequest,
     };
 }
