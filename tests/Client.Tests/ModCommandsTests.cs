@@ -113,6 +113,19 @@ public sealed class ModCommandsTests
         Assert.Equal(CommandCatalog.Describe(LoadSaves), all.Single(e => e.Name == "load_saves"));
     }
 
+    /// <summary>Some come from a mod of their own as well (alllabs, voidstones), whatever the case of the name.</summary>
+    [Fact]
+    public void Custom_commands_are_never_under_mods()
+    {
+        string[] custom = [.. CommandCatalog.DescribedNames.Where(n => CommandCatalog.Describe(new CommandInfo(n, "/" + n, [])).Category == CommandCatalog.Custom)];
+        Assert.Contains("alllabs", custom);
+        Assert.Contains("voidstones", custom);
+        IReadOnlyList<CommandEntry> all = CommandCatalog.Build([.. custom.Select(n => Of(n, n, n, $"/{n} on|off")),
+            .. custom.Select(n => Of("all-the-commands", "All The Commands", n.ToUpperInvariant(), $"/{n} on|off"))]);
+        Assert.Equal(custom.Length * 2, all.Count);
+        Assert.All(all, e => Assert.Equal(CommandCatalog.Custom, e.Category));
+    }
+
     [Fact]
     public void The_category_keeps_each_mods_commands_together_and_in_order()
     {
