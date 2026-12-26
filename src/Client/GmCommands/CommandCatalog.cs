@@ -281,8 +281,8 @@ public static class CommandCatalog
         },
         ["stash_add"] = new(Items, "Add Stash Tabs")
         {
-            Description = "Appends general stash tabs; re-enter the area or relog to see them.",
-            Params = [ParamSpec.RequiredChoice("Tab type", "normal", "premium", "quad"), ParamSpec.Number("Count", optional: true, min: 1, max: 10)],
+            Description = "Adds stash tabs of a kind, special ones included. The stash holds one Map tab only.",
+            Params = [ParamSpec.RequiredChoice("Tab type", "normal", "premium", "quad", "currency", "essence", "fragment", "divination", "map", "unique", "gem", "flask", "delve", "blight", "ultimatum", "delirium", "breach"), ParamSpec.Number("Count", optional: true, min: 1, max: 10)],
         },
         ["stash"] = new(Items, "Open Stash")
         {

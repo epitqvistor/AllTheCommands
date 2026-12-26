@@ -3,7 +3,7 @@
 // AllTheCommandsLocalExileEntry.cs; the rules are in GemLevels.cs.
 //
 // - /gem: takes the place of GM Commands' /gem (levels up to the cap, quality up to 20), only for a player who has that
-//   command. Same arguments, so the window's Create Gem runs it too.
+//   command (CommandOverrides.cs). Same arguments, so the window's Create Gem runs it too.
 // - The levels: GemType.Thresholds of the item catalogs' gems is replaced (by reflection: it is init-only) with
 //   GemLevels.Thresholds, and put back when the mod unloads. Without this mod such a gem is one at its cap. The client half shows
 //   the level (GemLevelHooks.cs).
@@ -12,7 +12,7 @@
 // - ItemCatalog.All / Gem / FindGem / Create, GemType.ExperienceFor; Program.Items, Game.HardModeItems (Ruthless's, built
 //   when its first character logs in, hence the PlayerStatSources subscription);
 // - SkillCatalog.MaxLevelAt / PlayerLevelReq: the levels the skill has, the character level one needs;
-// - GameEvents.CommandsBuilding; Game.ItemsOf + InstanceItems.InventoryChange: the delivery /item uses.
+// - Game.ItemsOf + InstanceItems.InventoryChange: the delivery /item uses.
 
 using System;
 using System.Collections.Generic;
@@ -31,26 +31,23 @@ public sealed class GemGatewayCommand : IDisposable
 
     private static readonly PropertyInfo? ThresholdsOf = typeof(ItemCatalog.GemType).GetProperty(nameof(ItemCatalog.GemType.Thresholds));
 
-    private readonly string _owner;
     private readonly Action<string> _log;
     private readonly Lock _gate = new();
     private readonly List<(ItemCatalog.GemType Gem, IReadOnlyList<int> Game)> _raised = [];
     private readonly IDisposable _sources;
     private ItemCatalog? _stock, _hardMode;
-    private IDisposable? _commands;
-    private long _revision = -1;
     private bool _disposed;
 
-    private GemGatewayCommand(string owner, Action<string> log)
+    private GemGatewayCommand(string owner, CommandOverrides overrides, Action<string> log)
     {
-        (_owner, _log) = (owner, log);
+        _log = log;
         // Game's statics are not touched here: before the game data is loaded that would break the type for good.
         RaiseAll(Program.Items, null);
         _sources = GameEvents.PlayerStatSources.Add(owner, (_, sources) => { RaiseAll(Program.Items, Game.HardModeItems); return sources; });
-        SubscribeLast();
+        overrides.Add(Name, Usage, GiveAsync, Name);
     }
 
-    public static GemGatewayCommand Register(string owner, Action<string> log) => new(owner, log);
+    public static GemGatewayCommand Register(string owner, CommandOverrides overrides, Action<string> log) => new(owner, overrides, log);
 
     /// <summary>Makes the catalogs in use count the higher levels, those that do not yet.</summary>
     private void RaiseAll(ItemCatalog? stock, ItemCatalog? hardMode)
@@ -82,30 +79,6 @@ public sealed class GemGatewayCommand : IDisposable
         {
             _log($"[all-the-commands] gem levels above the cap are not available on this LocalExile: {ex.Message}");
         }
-    }
-
-    /// <summary>
-    /// GM Commands adds its /gem over whatever is there, and mods run in the order they subscribed, so this one has to be the
-    /// last subscriber: when another mod has subscribed since (GameEvent.Revision), it subscribes again for the next table.
-    /// </summary>
-    private void SubscribeLast()
-    {
-        lock (_gate)
-        {
-            if (_disposed || GameEvents.CommandsBuilding.Revision == _revision) return;
-            _commands?.Dispose();
-            _commands = GameEvents.CommandsBuilding.Add(_owner, Build);
-            _revision = GameEvents.CommandsBuilding.Revision;
-        }
-    }
-
-    private ChatCommands Build(ChatCommands commands, Player player)
-    {
-        SubscribeLast();
-        // Only where the player already has a /gem: the server without GM Commands gives none.
-        return commands.Usages.Any(c => c.Name.Equals(Name, StringComparison.OrdinalIgnoreCase))
-            ? commands.Add(Name, Usage, args => GiveAsync(player, args), Name)
-            : commands;
     }
 
     /// <summary>A gem of the variant at a level (1 to <see cref="Highest"/>) and quality; corrupted above its cap.</summary>
@@ -155,7 +128,6 @@ public sealed class GemGatewayCommand : IDisposable
         {
             if (_disposed) return;
             _disposed = true;
-            _commands?.Dispose();
             _sources.Dispose();
             // The game's own lists back, so nothing of an unloaded mod stays reachable from the catalogs.
             foreach (var (gem, game) in _raised) ThresholdsOf!.SetValue(gem, game);

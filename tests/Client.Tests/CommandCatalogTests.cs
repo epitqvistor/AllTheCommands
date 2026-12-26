@@ -117,6 +117,14 @@ public sealed partial class CommandCatalogTests
     }
 
     [Fact]
+    public void Stash_add_offers_the_special_tabs()
+    {
+        var entry = CommandCatalog.Describe(new CommandInfo("stash_add", "/stash_add", []));
+        Assert.Equal(16, entry.Params[0].Choices.Count);
+        Assert.Equal("currency 2", CommandLineBuilder.Build(entry, ["currency", "2"]).Arguments);
+    }
+
+    [Fact]
     public void Wombgifts_take_a_kind_a_count_and_an_optional_level()
     {
         var entry = CommandCatalog.Describe(new CommandInfo(AllTheCommandsProtocol.WombgiftsCommand, "/wombgifts", []));

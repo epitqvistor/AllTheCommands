@@ -27,6 +27,8 @@
     <Compile Include="..\..\src\Server\StashUpgradeGatewayCommand.cs" Link="StashUpgradeGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CustomStatRowsGatewayHost.cs" Link="CustomStatRowsGatewayHost.cs" />
     <Compile Include="..\..\src\Server\GemGatewayCommand.cs" Link="GemGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\CommandOverrides.cs" Link="CommandOverrides.cs" />
+    <Compile Include="..\..\src\Server\StashAddGatewayCommand.cs" Link="StashAddGatewayCommand.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Server\DualMod.AllTheCommands.Server.csproj" />
