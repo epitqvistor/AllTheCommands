@@ -33,7 +33,8 @@ public sealed class GemTests
     {
         static ChatCommands Table() => GameEvents.RunCommandsBuilding(null!, new ChatCommands { Send = (_, _) => Task.CompletedTask, Reply = _ => Task.CompletedTask });
         static string? Usage() => Table().Usages.Where(c => c.Name == "gem").Select(c => c.Usage).SingleOrDefault();
-        using (GemGatewayCommand.Register("atc-test", _ => { }))
+        using (var overrides = new CommandOverrides("atc-test"))
+        using (GemGatewayCommand.Register("atc-test", overrides, _ => { }))
         {
             Assert.Null(Usage());
             using var gm = GameEvents.CommandsBuilding.Add("gm-test", (commands, _) => commands.Add("gem", "/gem old", _ => Task.CompletedTask));

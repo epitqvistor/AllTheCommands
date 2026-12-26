@@ -38,6 +38,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
     private IDisposable? _stashUpgrade;
     private IDisposable? _customStatRows;
     private IDisposable? _gems;
+    private CommandOverrides? _overrides;
 
     public void Load(IModContext mod)
     {
@@ -94,7 +95,10 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
             _hiveblood = BreachGiftsGatewayCommand.RegisterHiveblood(mod.Manifest.Id, access, mod.Log);
             _stashUpgrade = StashUpgradeGatewayCommand.Register(mod.Manifest.Id, access, mod.Log);
             // /gem and gem codes up to level 40, 100% quality (GemGatewayCommand.cs), where the player has /gem already.
-            _gems = GemGatewayCommand.Register(mod.Manifest.Id, mod.Log);
+            _overrides = new CommandOverrides(mod.Manifest.Id);
+            _gems = GemGatewayCommand.Register(mod.Manifest.Id, _overrides, mod.Log);
+            // /stash_add with the special tabs (StashAddGatewayCommand.cs), where the player has /stash_add already.
+            StashAddGatewayCommand.Register(_overrides, mod.Log);
         }
 
         // The Mods rows the client half appends for stats no stock row carries (CustomStatRowsGatewayHost.cs), before the
@@ -129,6 +133,8 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         _recipesUnlock = null;
         _wombgifts?.Dispose();
         _wombgifts = null;
+        _overrides?.Dispose();
+        _overrides = null;
         _gems?.Dispose();
         _gems = null;
         _hiveblood?.Dispose();
