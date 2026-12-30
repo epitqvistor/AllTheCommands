@@ -19,8 +19,8 @@ public sealed class ShroudWalkerTests
 
         Type feature = belts.GetType("UniqueBeltsFeature")!, stateType = feature.GetNestedType("StolenSpecialState", Any)!;
         object specials = feature.GetField("Specials", Any)!.GetValue(null)!;
-        var player = (Player)RuntimeHelpers.GetUninitializedObject(typeof(Player));
-        var other = (Player)RuntimeHelpers.GetUninitializedObject(typeof(Player));
+        var player = NewPlayer();
+        var other = NewPlayer();
 
         object state = Activator.CreateInstance(stateType, nonPublic: true)!;
         FieldInfo until = stateType.GetField("ShroudWalkerUntil", Any)!;
@@ -34,5 +34,14 @@ public sealed class ShroudWalkerTests
         Assert.False(binding.Clear(other));
         object?[] args = [other, null];
         Assert.False((bool)specials.GetType().GetMethod("TryGetValue")!.Invoke(specials, args)!);
+    }
+
+    // LocalExile 0.10.0 keeps the state in the player's Components, which an uninitialized object lacks.
+    static Player NewPlayer()
+    {
+        var player = (Player)RuntimeHelpers.GetUninitializedObject(typeof(Player));
+        FieldInfo components = typeof(Player).GetFields(Any).Single(f => f.FieldType == typeof(Components));
+        components.SetValue(player, Activator.CreateInstance(typeof(Components), nonPublic: true));
+        return player;
     }
 }
