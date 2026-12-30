@@ -100,6 +100,18 @@ public static class CommandCatalog
             Description = "Turns a stash tab, or all, into Premium or Quad for good; items stay. Quad happens once you step away from the stash.",
             Params = [ParamSpec.RequiredChoice("Kind", "premium", "quad"), ParamSpec.Lookup("Tab", AllTheCommandsProtocol.StashTabKind, hint: "pick from the list")],
         },
+        [AllTheCommandsProtocol.StashClearCommand] = new(Custom, "Empty Stash Tabs")
+        {
+            Description = "Removes every item from the stash tabs of a kind, like currency, or from one tab. The tabs stay.",
+            Params = [ParamSpec.Lookup("Kind or tab", AllTheCommandsProtocol.StashClearKind, hint: "pick from the list")],
+            Destructive = true,
+            Warning = "To put the last removed items back, pick undo. That works until the server restarts.",
+        },
+        [AllTheCommandsProtocol.DustCommand] = new(Custom, "Add Thaumaturgic Dust")
+        {
+            Description = "Adds Thaumaturgic Dust to Kingsmarch, saved for the league.",
+            Params = [ParamSpec.Number("Amount", min: 1, max: 1000000000)],
+        },
         [AllTheCommandsProtocol.VoidstonesCommand] = new(Custom, "Give Voidstones")
         {
             Description = "Puts the Voidstones not yet socketed into the inventory; click one to socket it on the Atlas.",

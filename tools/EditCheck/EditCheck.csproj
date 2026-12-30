@@ -28,13 +28,9 @@
     <Compile Include="..\..\src\Server\GemGatewayCommand.cs" Link="GemGatewayCommand.cs" />
     <Compile Include="..\..\src\Server\CommandOverrides.cs" Link="CommandOverrides.cs" />
     <Compile Include="..\..\src\Server\StashAddGatewayCommand.cs" Link="StashAddGatewayCommand.cs" />
-    <Compile Include="EditTests.cs" />
-    <Compile Include="AutoDoorsTests.cs" />
-    <Compile Include="ShroudWalkerTests.cs" />
-    <Compile Include="BreachGiftsTests.cs" />
-    <Compile Include="StashUpgradeTests.cs" />
-    <Compile Include="GemTests.cs" />
-    <Compile Include="SplitPersonalityTests.cs" />
+    <Compile Include="..\..\src\Server\StashClearGatewayCommand.cs" Link="StashClearGatewayCommand.cs" />
+    <Compile Include="..\..\src\Server\SettlersDustGatewayCommand.cs" Link="SettlersDustGatewayCommand.cs" />
+    <Compile Include="*Tests.cs" />
     <Compile Include="GameDataFolder.cs" />
   </ItemGroup>
   <ItemGroup>

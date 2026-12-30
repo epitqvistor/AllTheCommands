@@ -123,12 +123,12 @@ public static class StashUpgradeGatewayCommand
     }
 }
 
-/// <summary>The private parts of the Gateway's AccountStash that /stash_upgrade needs.</summary>
+/// <summary>The private parts of the Gateway's AccountStash that /stash_upgrade and /stash_clear need.</summary>
 public sealed class StashTabBinding
 {
     private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
 
-    private readonly FieldInfo _tabs, _lock, _saved;
+    private readonly FieldInfo _tabs, _lock, _saved, _items, _notesDirty;
     private readonly ConstructorInfo _newTab;
     private readonly MethodInfo _persist;
     private readonly string[] _starterNames;
@@ -143,6 +143,10 @@ public sealed class StashTabBinding
         if (_lock.FieldType != typeof(Lock)) throw new MissingMemberException($"AccountStash._lock is a {_lock.FieldType.Name}");
         _saved = Need(state.GetField("Saved", Any), "TabState.Saved");
         if (_saved.FieldType != saved) throw new MissingMemberException($"TabState.Saved is a {_saved.FieldType.Name}");
+        _items = Need(state.GetField("Items", Any), "TabState.Items");
+        if (_items.FieldType != typeof(List<InventoryItem>)) throw new MissingMemberException($"TabState.Items is a {_items.FieldType.Name}");
+        _notesDirty = Need(stash.GetField("_itemNotesDirty", Any), "_itemNotesDirty");
+        if (_notesDirty.FieldType != typeof(bool)) throw new MissingMemberException($"AccountStash._itemNotesDirty is a {_notesDirty.FieldType.Name}");
         _newTab = Need(state.GetConstructor(Any, [saved]), "TabState(SavedTab)");
         _persist = Need(stash.GetMethod("Persist", Any, [typeof(int[])]), "Persist(int[])");
         var starters = Need(stash.GetField("StarterTabs", Any)?.GetValue(null) as AccountStash.SavedTab[], "StarterTabs");
@@ -198,6 +202,89 @@ public sealed class StashTabBinding
         _persist.Invoke(stash, BindingFlags.DoNotWrapExceptions, null, [Array.Empty<int>()], null);
         return changed;
     }
+
+    /// <summary>Items of one tab, a hidden page included.</summary>
+    public sealed record TabItems(int Tab, IReadOnlyList<InventoryItem> Items);
+
+    /// <summary>The tabs of the stash with how much they hold, as /stash_clear's rules see them.</summary>
+    public IReadOnlyList<StashClear.Tab> Contents(AccountStash stash)
+    {
+        lock ((Lock)_lock.GetValue(stash)!) return ReadContents((IList)_tabs.GetValue(stash)!);
+    }
+
+    /// <summary>Takes every item out of the asked tabs and their pages and saves the stash; what was taken and the names of
+    /// the tabs, or nothing and why.</summary>
+    public IReadOnlyList<TabItems> Clear(AccountStash stash, IReadOnlyList<string> args, out IReadOnlyList<string> names, out string? why)
+    {
+        List<TabItems> taken = [];
+        lock ((Lock)_lock.GetValue(stash)!)
+        {
+            var tabs = (IList)_tabs.GetValue(stash)!;
+            var before = ReadContents(tabs);
+            var chosen = StashClear.Select(before, StashClear.Parse(args, before), out why);
+            names = [.. chosen.Where(i => before[i].Shown).Select(i => before[i].Name)];
+            foreach (int i in chosen)
+            {
+                var items = ItemsOf(tabs, i);
+                if (items.Count == 0) continue;
+                taken.Add(new(i, [.. items]));
+                items.Clear();
+            }
+            NotesChanged(stash, taken);
+        }
+        if (taken.Count > 0) Save(stash, taken);
+        return taken;
+    }
+
+    /// <summary>Puts items <see cref="Clear"/> took back into their places, where those are still free, and saves the
+    /// stash; what went back, and what did not.</summary>
+    public IReadOnlyList<TabItems> PutBack(AccountStash stash, IReadOnlyList<TabItems> taken, Func<Item, PlayerInventories.Shape?> shapeOf,
+        out IReadOnlyList<TabItems> left)
+    {
+        List<TabItems> back = [], not = [];
+        lock ((Lock)_lock.GetValue(stash)!)
+        {
+            var tabs = (IList)_tabs.GetValue(stash)!;
+            foreach (var (tab, items) in taken)
+            {
+                List<InventoryItem> placed = [], stay = [];
+                // A tab removed since is a hidden record: nothing could be reached in it.
+                bool there = tab < tabs.Count && SavedOf(tabs, tab) is { } saved && (!saved.Hidden || saved.UniqueCategory != 0 && !SavedOf(tabs, saved.Parent).Hidden);
+                foreach (var item in items)
+                {
+                    // IsFree takes the stash's lock again, which this thread holds.
+                    bool free = there && stash.IsFree(tab, item.X, item.Y, item.Item, shapeOf);
+                    if (free) ItemsOf(tabs, tab).Add(item);
+                    (free ? placed : stay).Add(item);
+                }
+                if (placed.Count > 0) back.Add(new(tab, placed));
+                if (stay.Count > 0) not.Add(new(tab, stay));
+            }
+            NotesChanged(stash, back);
+        }
+        if (back.Count > 0) Save(stash, back);
+        left = not;
+        return back;
+    }
+
+    /// <summary>Outside the lock, as <see cref="Upgrade"/> saves.</summary>
+    private void Save(AccountStash stash, IReadOnlyList<TabItems> changed) =>
+        _persist.Invoke(stash, BindingFlags.DoNotWrapExceptions, null, [changed.Select(t => t.Tab).ToArray()], null);
+
+    /// <summary>The stash saves the items' notes (trade prices) beside the tabs, only when told they changed.</summary>
+    private void NotesChanged(AccountStash stash, IReadOnlyList<TabItems> changed)
+    {
+        if (changed.Any(t => t.Items.Any(i => i.Item.Note is { Length: > 0 }))) _notesDirty.SetValue(stash, true);
+    }
+
+    private AccountStash.SavedTab SavedOf(IList tabs, int tab) => (AccountStash.SavedTab)_saved.GetValue(tabs[tab])!;
+
+    private List<InventoryItem> ItemsOf(IList tabs, int tab) => (List<InventoryItem>)_items.GetValue(tabs[tab])!;
+
+    private List<StashClear.Tab> ReadContents(IList tabs) =>
+        [.. Enumerable.Range(0, tabs.Count).Select(i => (Saved: SavedOf(tabs, i), ItemsOf(tabs, i).Count))
+            .Select(t => new StashClear.Tab(t.Saved.Name, t.Saved.Type, t.Saved is { Hidden: false, UniqueCategory: 0 },
+                t.Saved.UniqueCategory != 0 ? t.Saved.Parent : -1, t.Count))];
 
     private List<StashUpgrade.Tab> Read(IList tabs) =>
         [.. tabs.Cast<object>().Select(t => (AccountStash.SavedTab)_saved.GetValue(t)!)

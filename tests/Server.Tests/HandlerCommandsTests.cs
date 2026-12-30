@@ -152,7 +152,7 @@ public sealed class HandlerCommandsTests
     }
 
     /// <summary>This mod's own chat commands, checked with the player's table at hand (ServerAccess.Refusal(names, handler)).</summary>
-    private static readonly Handler[] Typed = [Handler.Voidstones, Handler.AtlasAll, Handler.AutoDoors, Handler.ShroudWalker, Handler.WaypointsReset, Handler.QuestsReset, Handler.RecipesUnlock, Handler.Wombgifts, Handler.Hiveblood, Handler.StashUpgrade];
+    private static readonly Handler[] Typed = [Handler.Voidstones, Handler.AtlasAll, Handler.AutoDoors, Handler.ShroudWalker, Handler.WaypointsReset, Handler.QuestsReset, Handler.RecipesUnlock, Handler.Wombgifts, Handler.Hiveblood, Handler.StashUpgrade, Handler.StashClear, Handler.Dust];
 
     [Fact]
     public void Typed_commands_are_gated_like_the_window()
