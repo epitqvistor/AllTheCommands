@@ -30,6 +30,8 @@ public static class AllTheCommandsProtocol
     public const string TimelessConquerorKind = "timeless_conqueror";
     /// <summary>The names of the player's stash tabs that /stash_upgrade can change.</summary>
     public const string StashTabKind = "stash_tab";
+    /// <summary>The kinds and names of the player's stash tabs that /stash_clear can empty.</summary>
+    public const string StashClearKind = "stash_clear";
     public const string PanelWindowId = "all_the_commands_panel";
     /// <summary>The HUD menu row's id (unique within this mod).</summary>
     public const string MenuEntryId = "panel";
@@ -65,6 +67,12 @@ public static class AllTheCommandsProtocol
     /// <summary>This mod's own command that turns stash tabs into premium or quad ones.</summary>
     public const string StashUpgradeCommand = "stash_upgrade";
 
+    /// <summary>This mod's own command that empties stash tabs of a kind or name.</summary>
+    public const string StashClearCommand = "stash_clear";
+
+    /// <summary>This mod's own command that adds Thaumaturgic Dust to Kingsmarch.</summary>
+    public const string DustCommand = "dust";
+
     /// <summary>Longest argument string the server accepts for one command (room for a pasted item JSON).</summary>
     public const int MaxArgumentsLength = 1024;
 
@@ -79,7 +87,7 @@ public static class AllTheCommandsProtocol
     public static int MaxValues(string kind) => kind.ToLowerInvariant() switch
     {
         KeystoneKind or ClusterThemeKind or ClusterNotableKind or ClusterAffixKind or UniqueJewelKind or RadiusJewelKind
-            or TimelessKind or TimelessConquerorKind or StashTabKind => MaxJewelValuesPerRequest,
+            or TimelessKind or TimelessConquerorKind or StashTabKind or StashClearKind => MaxJewelValuesPerRequest,
         _ => MaxValuesPerRequest,
     };
 }

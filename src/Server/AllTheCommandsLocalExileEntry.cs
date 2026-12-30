@@ -36,6 +36,8 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
     private IDisposable? _wombgifts;
     private IDisposable? _hiveblood;
     private IDisposable? _stashUpgrade;
+    private IDisposable? _stashClear;
+    private IDisposable? _dust;
     private IDisposable? _customStatRows;
     private IDisposable? _gems;
     private CommandOverrides? _overrides;
@@ -80,7 +82,7 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         // AtlasAllGatewayCommand.cs, AutoDoorsGatewayCommand.cs, ShroudWalkerGatewayCommand.cs, CampaignResetGatewayCommand.cs,
         // RecipeUnlockGatewayCommand.cs).
         // Typed or run from the window, they follow the window's rules: only with enabled on, and only for a player whose
-        // chat command table passes ServerAccess (Handler.Voidstones, Handler.AtlasAll, Handler.AutoDoors, Handler.ShroudWalker, Handler.WaypointsReset, Handler.QuestsReset, Handler.RecipesUnlock, Handler.Wombgifts, Handler.Hiveblood, Handler.StashUpgrade).
+        // chat command table passes ServerAccess (Handler.Voidstones, Handler.AtlasAll, Handler.AutoDoors, Handler.ShroudWalker, Handler.WaypointsReset, Handler.QuestsReset, Handler.RecipesUnlock, Handler.Wombgifts, Handler.Hiveblood, Handler.StashUpgrade, Handler.StashClear, Handler.Dust).
         if (settings.Enabled)
         {
             _voidstones = VoidstonesGatewayCommand.Register(mod.Manifest.Id, access);
@@ -94,6 +96,8 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
             _wombgifts = BreachGiftsGatewayCommand.RegisterWombgifts(mod.Manifest.Id, access, mod.Log);
             _hiveblood = BreachGiftsGatewayCommand.RegisterHiveblood(mod.Manifest.Id, access, mod.Log);
             _stashUpgrade = StashUpgradeGatewayCommand.Register(mod.Manifest.Id, access, mod.Log);
+            _stashClear = StashClearGatewayCommand.Register(mod.Manifest.Id, access, mod.Log);
+            _dust = SettlersDustGatewayCommand.Register(mod.Manifest.Id, access, mod.Log);
             // /gem and gem codes up to level 40, 100% quality (GemGatewayCommand.cs), where the player has /gem already.
             _overrides = new CommandOverrides(mod.Manifest.Id);
             _gems = GemGatewayCommand.Register(mod.Manifest.Id, _overrides, mod.Log);
@@ -141,6 +145,10 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         _hiveblood = null;
         _stashUpgrade?.Dispose();
         _stashUpgrade = null;
+        _stashClear?.Dispose();
+        _stashClear = null;
+        _dust?.Dispose();
+        _dust = null;
         _autoDoors?.Dispose();
         _autoDoors = null;
         _atlasAll?.Dispose();
@@ -261,8 +269,12 @@ public sealed class AllTheCommandsLocalExileEntry : IMod, IDisposable
         }
 
         public IEnumerable<ValueOption>? GetValues(string connectionId, string kind) =>
-            !kind.Equals(AllTheCommandsProtocol.StashTabKind, StringComparison.OrdinalIgnoreCase) ? GetValues(kind)
-                : PlayerOf(connectionId) is { } player ? StashUpgradeGatewayCommand.Choices(player).Select(c => new ValueOption(c.Value, c.Detail)) : null;
+            kind.Equals(AllTheCommandsProtocol.StashTabKind, StringComparison.OrdinalIgnoreCase) ? OfPlayer(connectionId, StashUpgradeGatewayCommand.Choices)
+                : kind.Equals(AllTheCommandsProtocol.StashClearKind, StringComparison.OrdinalIgnoreCase) ? OfPlayer(connectionId, StashClearGatewayCommand.Choices)
+                : GetValues(kind);
+
+        private IEnumerable<ValueOption>? OfPlayer(string connectionId, Func<Player, IReadOnlyList<(string Value, string Detail)>> choices) =>
+            PlayerOf(connectionId) is { } player ? choices(player).Select(c => new ValueOption(c.Value, c.Detail)) : null;
 
         public IEnumerable<ValueOption>? GetValues(string kind)
         {

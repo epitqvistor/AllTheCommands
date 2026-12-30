@@ -117,6 +117,16 @@ public sealed partial class CommandCatalogTests
     }
 
     [Fact]
+    public void Stash_clear_asks_twice_and_says_how_to_undo()
+    {
+        var entry = CommandCatalog.Describe(new CommandInfo(AllTheCommandsProtocol.StashClearCommand, "/stash_clear", []));
+        Assert.True(entry.Destructive);
+        Assert.Contains("undo", entry.Warning);
+        Assert.Equal(AllTheCommandsProtocol.StashClearKind, Assert.Single(entry.Params).LookupKind);
+        Assert.Equal("tab My Loot", CommandLineBuilder.Build(entry, ["tab My Loot"]).Arguments);
+    }
+
+    [Fact]
     public void Stash_add_offers_the_special_tabs()
     {
         var entry = CommandCatalog.Describe(new CommandInfo("stash_add", "/stash_add", []));
@@ -155,7 +165,7 @@ public sealed partial class CommandCatalogTests
     [Fact]
     public void Custom_commands_have_their_own_section_listed_first()
     {
-        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.WaypointsResetCommand, AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand, AllTheCommandsProtocol.WombgiftsCommand, AllTheCommandsProtocol.HivebloodCommand, AllTheCommandsProtocol.StashUpgradeCommand, "alllabs"];
+        string[] own = [AllTheCommandsProtocol.AtlasAllCommand, AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.VoidstonesCommand, AllTheCommandsProtocol.WaypointsResetCommand, AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand, AllTheCommandsProtocol.WombgiftsCommand, AllTheCommandsProtocol.HivebloodCommand, AllTheCommandsProtocol.StashUpgradeCommand, AllTheCommandsProtocol.StashClearCommand, AllTheCommandsProtocol.DustCommand, "alllabs"];
         Assert.Equal(own.Order(), CommandCatalog.DescribedNames
             .Where(n => CommandCatalog.Describe(new CommandInfo(n, "/" + n, [])).Category == CommandCatalog.Custom).Order());
         Assert.Equal("Custom commands", CommandCatalog.CategoryOrder[0]);
@@ -251,6 +261,7 @@ public sealed partial class CommandCatalogTests
         AllTheCommandsProtocol.AutoDoorsCommand, AllTheCommandsProtocol.ShroudWalkerCommand, AllTheCommandsProtocol.WaypointsResetCommand,
         AllTheCommandsProtocol.QuestsResetCommand, AllTheCommandsProtocol.RecipesUnlockCommand, AllTheCommandsProtocol.WombgiftsCommand,
         AllTheCommandsProtocol.HivebloodCommand, AllTheCommandsProtocol.StashUpgradeCommand,
+        AllTheCommandsProtocol.StashClearCommand, AllTheCommandsProtocol.DustCommand,
     ];
 
     /// <summary>Every hand-described name is a command something really registers: gm-commands (checked against a
