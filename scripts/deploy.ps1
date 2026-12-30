@@ -28,7 +28,9 @@ $cfg = 'Release'
 $tfm = 'net10.0'
 
 Write-Host "==> Building ($cfg)" -ForegroundColor Cyan
-dotnet build (Join-Path $repo 'AllTheCommands.slnx') -c $cfg "-p:LeceRoot=$LeceRoot" --nologo -v minimal
+# LECE's projects are not in the solution, and a solution build gives such references no configuration: without the
+# property they are built, and packaged, as Debug.
+dotnet build (Join-Path $repo 'AllTheCommands.slnx') -c $cfg "-p:LeceRoot=$LeceRoot" -p:ShouldUnsetParentConfigurationAndPlatform=false --nologo -v minimal
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 Write-Host '==> Running tests' -ForegroundColor Cyan
